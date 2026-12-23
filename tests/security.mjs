@@ -1,0 +1,80 @@
+/* Попытки обойти пароли на выдуманной игре. Запуск: node tests/security.mjs */
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import {rpc as raw, pool} from './dev-server.mjs';
+
+/* проверка стирает все игры в базе, поэтому работает только с местной */
+assert.match(process.env.PGHOST || '', /^(\/|localhost$|127\.0\.0\.1$)/, 'Укажи PGHOST местной базы');
+let ip = '1.1.1.1';
+const rpc = (fn, args) => raw(fn, args, {'cf-connecting-ip': ip});
+const ok = async (fn, args) => { const [c, d] = await rpc(fn, args); assert.equal(c, 200, fn + ': ' + JSON.stringify(d)); return d };
+const no = async (fn, args, msg) => { const [c, d] = await rpc(fn, args); assert.notEqual(c, 200, fn + ' должна отказать'); if (msg) assert.match(d.message, msg) };
+const test = async (name, f) => { await f(); console.log('✓', name) };
+
+await pool.query("delete from quest.games; delete from quest.attempts; delete from quest.author");
+const {rows: [{k: p_key}]} = await pool.query('select quest.first_author_key() k');
+const pack = s => ({
+  p_player: {title: 'Игра ' + s, map: 'map', heroes: [{id: 'x', name: 'Икс', rr: 3}, {id: 'y', name: 'Игрек'}]},
+  p_host: {locs: ['ОДИН', 'ДВА', 'ТРИ'].map((n, i) => ({x: i, y: i, ch: 'Глава', nm: s + '-МЕСТО-' + n, d: 'СЕКРЕТ'})),
+    clues: [['111', 'А'], ['222', 'Б']].map(([code, t]) => ({code, t: s + '-УЛИКА-' + t, x: 'СЕКРЕТ', when: 'СЕКРЕТ'})),
+    gifts: {g1: ['', s + '-ПОДАРОК-1'], g2: ['', s + '-ПОДАРОК-2']}, scenes: [{nm: s + '-РАЗГАДКА'}]}});
+const save = (p_game, p_player_pw, p_host_pw, p = pack(p_game.toUpperCase())) => ok('quest_author_save', {p_key, p_game, p_player_pw, p_host_pw, ...p});
+await save('one', 'Ёжик под сосной 11', 'барсук-на-луне-22'); await save('two', 'пингвин-в-шарфе-33', 'жираф-в-лифте-44');
+const px = Buffer.from('картинка').toString('base64');
+for (const g of ['one', 'two']) await ok('quest_author_file', {p_key, p_game: g, p_name: g + '-pic', p_mime: 'image/png', p_data: px});
+const login = (p_game, p_password) => ok('quest_login', {p_game, p_password});
+const P1 = (await login('one', 'ежик-под-сосной-11')).token, H1 = (await login('one', 'барсук на луне 22')).token, H2 = (await login('two', 'жираф-в-лифте-44')).token;
+
+await test('роль определяется паролем, регистр и «ё» не важны', async () => {
+  assert.equal((await login('one', ' ЁЖИК Под сосной-11')).role, 'player'); assert.equal((await login('one', 'Барсук на луне 22')).role, 'host') });
+await test('пароль одной игры не подходит к другой', async () => {
+  for (const [g, p] of [['two', 'ежик-под-сосной-11'], ['two', 'барсук-на-луне-22'], ['one', 'жираф-в-лифте-44'], ['нет', 'барсук-на-луне-22'], ['one', ''], ['one', null]]) assert.deepEqual(await login(g, p), {ok: false, error: 'bad'}) });
+await test('таблицы и внутренние функции закрыты от публичного ключа', async () => {
+  const c = await pool.connect();
+  for (const q of ['select * from quest.games', 'select * from quest.sessions', 'select * from quest.files', 'select * from quest.author', 'delete from quest.attempts', "select quest.first_author_key()", "select quest.fresh_state('{}')", "select quest.session('x')"]) {
+    await c.query('begin'); await c.query('set local role anon'); await assert.rejects(c.query(q), {code: '42501'}, q); await c.query('rollback') }
+  c.release() });
+await test('игрок не получает разгадку, коды, закрытые места, улики и чужие подарки', async () => {
+  const d = await ok('quest_load', {p_token: P1}), s = JSON.stringify(d);
+  assert.equal(d.role, 'player'); assert.ok(!('host' in d));
+  for (const w of ['РАЗГАДКА', 'УЛИКА', 'ПОДАРОК', 'МЕСТО-ДВА', 'МЕСТО-ТРИ', '111', '222', 'when']) assert.ok(!s.includes(w), w);
+  assert.ok(s.includes('МЕСТО-ОДИН')); assert.ok(!JSON.stringify(await ok('quest_state', {p_token: P1, p_ver: 0})).includes('МЕСТО-ДВА')) });
+await test('игрок не может управлять игрой', async () => {
+  await no('quest_host_set', {p_token: P1, p_patch: {loc: {at: 2, max: 2}}}, /host_only/);
+  const d = await ok('quest_player_set', {p_token: P1, p_hero: 'x', p_patch: {rr: 9, fl: 5, gift: 'g1', used: true, evil: 1}});
+  assert.deepEqual(d.state.h.x, {fl: 3, rr: 3, used: true, gift: ''});
+  assert.equal((await ok('quest_player_set', {p_token: P1, p_hero: 'x', p_patch: {rr: 2}})).state.h.x.rr, 2);
+  assert.equal((await ok('quest_player_set', {p_token: P1, p_hero: 'x', p_patch: {rr: 3}})).state.h.x.rr, 2);
+  await no('quest_player_set', {p_token: P1, p_hero: 'zzz', p_patch: {}}, /bad_hero/) });
+await test('ведущий открывает места, улики и подарок, игрок видит только их', async () => {
+  await ok('quest_host_set', {p_token: H1, p_patch: {loc: {at: 1, max: 1}, cl: [1, 1, 99, 'x'], h: {x: {gift: 'g2', fl: 77}, zzz: {fl: 1}}}});
+  const d = await ok('quest_load', {p_token: P1}), s = JSON.stringify(d);
+  assert.deepEqual(d.state.cl, [1]); assert.equal(d.state.h.x.fl, 3); assert.ok(!('zzz' in d.state.h));
+  for (const w of ['МЕСТО-ДВА', 'УЛИКА-Б', 'ПОДАРОК-2']) assert.ok(s.includes(w), w);
+  for (const w of ['МЕСТО-ТРИ', 'УЛИКА-А', 'ПОДАРОК-1', '222']) assert.ok(!s.includes(w), w) });
+await test('вход в одну игру не даёт ни данных, ни картинок другой', async () => {
+  assert.ok(!JSON.stringify(await ok('quest_load', {p_token: H1})).includes('TWO')); assert.equal(await ok('quest_file', {p_token: H1, p_name: 'two-pic'}), null);
+  assert.equal(Buffer.from((await ok('quest_file', {p_token: P1, p_name: 'one-pic'})).data, 'base64').toString(), 'картинка');
+  await ok('quest_host_set', {p_token: H1, p_patch: {h: {x: {fl: 0}}}}); assert.equal((await ok('quest_state', {p_token: H2, p_ver: 0})).state.h.x.fl, 3) });
+await test('поддельный, пустой и просроченный вход не работают', async () => {
+  for (const t of ['', null, 'x', crypto.randomBytes(32).toString('hex'), "' or 1=1 --"]) for (const f of ['quest_load', 'quest_state']) await no(f, {p_token: t}, /no_session/);
+  const t = (await login('two', 'пингвин в шарфе 33')).token; await pool.query("update quest.sessions set expires_at=now()-interval '1 second' where token_hash=sha256($1)", [Buffer.from(t)]); await no('quest_load', {p_token: t}, /no_session/) });
+await test('без ключа автора нельзя загрузить, посмотреть и удалить', async () => {
+  for (const k of ['', null, 'x', P1, H1]) { await no('quest_author_list', {p_key: k}, /bad_author_key/); await no('quest_author_delete', {p_key: k, p_game: 'one'}, /bad_author_key/); await no('quest_author_save', {p_key: k, p_game: 'one', p_player_pw: 'aaaaaaaaa', p_host_pw: 'bbbbbbbbb', ...pack('Z')}, /bad_author_key/); await no('quest_author_file', {p_key: k, p_game: 'one', p_name: 'a', p_mime: 'image/png', p_data: px}, /bad_author_key/) } });
+await test('короткие и одинаковые пароли не принимаются', async () => {
+  await no('quest_author_save', {p_key, p_game: 'tri', p_player_pw: 'кот', p_host_pw: 'барсук-на-луне', ...pack('T')}, /short_password/);
+  await no('quest_author_save', {p_key, p_game: 'tri', p_player_pw: 'барсук на луне', p_host_pw: 'Барсук-на-луне', ...pack('T')}, /same_password/);
+  await no('quest_author_save', {p_key, p_game: 'one', p_player_pw: 'барсук-на-луне-22', p_host_pw: '', p_player: null, p_host: null}, /same_password/) });
+await test('новая версия игры сохраняет ход, смена пароля игроков закрывает их старый вход', async () => {
+  await ok('quest_author_save', {p_key, p_game: 'one', p_player_pw: '', p_host_pw: '', ...pack('ONE')}); assert.equal((await ok('quest_state', {p_token: P1, p_ver: 0})).state.at, 1);
+  await ok('quest_author_save', {p_key, p_game: 'one', p_player_pw: 'выдра-на-самокате-5', p_host_pw: '', p_player: null, p_host: null});
+  await no('quest_load', {p_token: P1}, /no_session/); await ok('quest_load', {p_token: H1}); assert.equal((await login('one', 'ежик-под-сосной-11')).ok, false); assert.equal((await login('one', 'выдра на самокате 5')).role, 'player') });
+await test('перебор кодов улик останавливается', async () => {
+  const t = (await login('one', 'выдра на самокате 5')).token; let last;
+  for (let i = 0; i < 26; i++) last = await ok('quest_code', {p_token: t, p_code: String(900 + i)}); assert.equal(last.error, 'wait');
+  await pool.query("delete from quest.attempts where kind='code'"); assert.equal((await ok('quest_code', {p_token: t, p_code: '111'})).i, 0) });
+await test('перебор паролей останавливается, даже если слать попытки пачкой', async () => {
+  ip = '6.6.6.6'; const r = await Promise.all(Array.from({length: 40}, (_, i) => login('one', 'перебор-' + i)));
+  assert.equal(r.filter(x => x.error === 'bad').length, 15); assert.equal((await login('one', 'выдра на самокате 5')).error, 'wait');
+  ip = '7.7.7.7'; assert.equal((await login('one', 'выдра на самокате 5')).ok, true) });
+await pool.end(); console.log('Всё в порядке');

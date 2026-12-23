@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Вход в игру</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Philosopher:ital,wght@0,400;0,700;1,700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/login.css">
+</head>
+<body data-view="login">
+<div id="bg"><div class="blur" id="bgBlur"></div><div id="bgArt"></div><div class="rays"></div><div class="shade"></div></div>
+<canvas id="fx"></canvas>
+<div id="ice" aria-hidden="true"></div>
+<section id="pick" hidden>
+  <header class="ptop"><h1>Выбери героя</h1><div class="avs" id="avs"></div></header>
+  <button class="gmbtn" id="toGm"></button>
+  <button class="nav prev" data-step="-1" aria-label="Предыдущий герой">‹</button>
+  <button class="nav next" data-step="1" aria-label="Следующий герой">›</button>
+  <div class="spanel glass orn" id="pInfo"></div>
+</section>
+<div id="app" hidden>
+  <header class="top">
+    <button class="back" id="change" aria-label="Сменить героя"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="badge"><div class="ava" id="bAva"></div><div><b id="bName"></b><small id="bTitle"></small></div></div>
+    <span class="net" id="net"></span><div class="mini" id="mini" aria-label="Отвага"></div>
+  </header>
+  <div class="shell">
+    <nav class="side" id="side"></nav>
+    <main>
+      <section class="view" id="v-hero"><div class="heroV"><div id="hOvl"></div><div class="spacer"></div><div class="hpan glass orn" id="hPan"></div></div></section>
+      <section class="view" id="v-map"><div class="hd"><svg class="star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></svg><h2>Путь героев</h2></div><div id="map"></div></section>
+      <section class="view" id="v-roll"><div class="hd"><svg class="star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></svg><h2>Бросок судьбы</h2></div>
+        <div class="rollg">
+          <div class="glass"><div class="lbl">Чем действуешь</div><div class="opt" id="rStat" style="margin-top:8px"></div><div class="lbl">Бонусы</div><div class="opt" id="rBon" style="margin-top:8px"></div></div>
+          <div class="glass orn dw"><div class="dring"><div class="die" id="die">?</div></div><div class="out" id="out"></div>
+            <button class="btn wide" id="throw">Бросить кубик</button>
+            <div class="lbl">Или нажми, что выпало на кубике</div><div class="own" id="own"></div><div class="rr" id="rr"></div></div>
+        </div>
+      </section>
+      <section class="view" id="v-clues"><div class="cl glass orn"><div class="ttl"><h2>Улики</h2><button class="btn" id="openKp">Ввести код</button></div><div id="clues"></div></div></section>
+    </main>
+  </div>
+  <nav class="tabs glass" id="tabs"></nav>
+</div>
+<section id="gmv" hidden>
+  <header class="top">
+    <button class="back" id="gmExit" aria-label="К выбору героя"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="badge"><div><b id="gTitle"></b><small id="gSub"></small></div></div>
+    <span class="net" id="net2"></span>
+  </header>
+  <nav class="gsteps" id="gSteps" aria-label="Сцены"></nav>
+  <div class="gmw">
+    <main id="gScene"></main>
+    <div class="gshade" id="gShade"></div>
+    <aside class="gside" id="gSide" aria-label="Управление игрой">
+      <div class="gshd"><b>Управление игрой</b><button class="back" id="gClose" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <details class="glass gsec" open><summary>Команда</summary><div id="gLoc"></div></details>
+      <details class="glass gsec" open><summary>Отвага героев</summary><div id="gHeroes"></div></details>
+      <details class="glass gsec" open><summary>Бой</summary><div id="gFight"></div></details>
+      <details class="glass gsec"><summary>Улики для всех</summary><div id="gClues"></div><p class="hint">Улика открывается у всех детей. Если ребёнок сам вводит код, она тоже отметится здесь.</p></details>
+      <details class="glass gsec"><summary>Карта</summary><div id="gMap"></div></details>
+      <details class="glass gsec"><summary>Правила</summary><div class="rules" id="gRules"></div></details>
+      <div class="glass gsec"><b class="sh">Новая игра</b><p class="hint" id="gResetNote"></p><div class="grow"><button class="btn ghost" id="gReset">Начать заново</button><button class="btn ghost" id="logout">Выйти на этом устройстве</button></div></div>
+    </aside>
+  </div>
+  <button class="btn gfab" id="gFab" aria-haspopup="dialog" aria-controls="gSide" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>Пульт<span class="cnt" id="gCnt" hidden></span></button>
+</section>
+<div class="modal" id="kp" hidden><div class="kp glass orn"><h3>Секретный код</h3><p id="kpBy"></p><div class="code" id="code"></div><div class="keys" id="keys"></div><div class="msg" id="msg"></div><button class="btn ghost wide" id="closeKp" style="margin-top:8px">Закрыть</button></div></div>
+<div class="modal" id="hint" role="dialog" aria-modal="true" aria-labelledby="hTtl" hidden><div class="glass hbox"><div class="hhd"><div><small id="hWho"></small><h3 id="hTtl"></h3></div><button class="back" id="hClose" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="hbd" id="hBody" tabindex="0"></div><div class="hft"><button class="btn" id="hOk">Понятно</button></div></div></div>
+<div class="modal" id="login" role="dialog" aria-modal="true" aria-labelledby="lTtl" hidden><form class="kp glass orn" id="lForm">
+  <h3 id="lTtl">Вход в игру</h3><p id="lTxt"></p>
+  <input id="lPw" type="text" aria-label="Пароль" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200">
+  <div class="msg" id="lMsg" role="status"></div>
+  <button class="btn wide" id="lGo">Войти</button><button class="btn ghost wide" type="button" id="lBack" hidden>Назад</button>
+</form></div>
+<script src="config.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

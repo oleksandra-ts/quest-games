@@ -1,0 +1,13 @@
+/* страница загрузки игры */
+.wrap{max-width:640px;margin:auto;padding:32px 16px 64px}
+.wrap h1{font-size:36px}.wrap h2{font-size:22px;color:#fff}
+.lead,.box p{color:var(--mute);margin:8px 0 12px}
+.box{padding:20px;margin:16px 0}.warn{border-color:var(--fa)}
+.box label{display:block;margin:14px 0 6px;font-weight:800}
+.box input:not([type=file]),.box textarea{width:100%;min-height:50px;padding:10px 14px;border-radius:14px;border:1.5px solid #4fd0ff66;background:#040a18cc;color:#fff;font:700 17px/1.4 Nunito,system-ui,sans-serif}
+.box input:focus-visible,.box textarea:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.box input[type=file]{width:100%;padding:12px 0;font:inherit;color:var(--mute)}
+#check{margin-top:10px}.msg{text-align:left}.msg:empty{display:none}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+.gline{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 0;border-top:1px solid #8cc8ff2a}.gline span{flex:1 1 180px}.gline small{display:block;color:var(--mute)}
+a.btn{display:inline-grid;place-items:center;text-decoration:none;color:inherit}

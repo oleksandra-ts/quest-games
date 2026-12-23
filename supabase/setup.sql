@@ -1,0 +1,369 @@
+-- Закрытое хранилище игр. Выполняется в Supabase: SQL Editor → вставить целиком → Run.
+-- Можно запускать повторно: игры, пароли и прогресс сохраняются.
+-- Таблицы лежат в схеме quest, которая недоступна из интернета.
+-- Наружу открыты только функции public.quest_*, каждая сама проверяет вход.
+
+create extension if not exists pgcrypto with schema extensions;
+create schema if not exists quest;
+revoke all on schema quest from public, anon, authenticated;
+
+create table if not exists quest.author (
+  id int primary key default 1 check (id = 1),
+  key_hash bytea not null
+);
+create table if not exists quest.games (
+  id text primary key check (id ~ '^[a-z0-9][a-z0-9-]{1,39}$'),
+  player_hash text not null,
+  host_hash text not null,
+  player jsonb not null,            -- видят все, кто вошёл
+  host jsonb not null,              -- видит только ведущий; места и улики игроки получают по мере открытия
+  state jsonb not null,             -- ход игры
+  ver bigint not null default 1,
+  updated_at timestamptz not null default now()
+);
+create table if not exists quest.files (
+  game text not null references quest.games(id) on delete cascade,
+  name text not null,
+  mime text not null,
+  data bytea not null,
+  primary key (game, name)
+);
+create table if not exists quest.sessions (
+  token_hash bytea primary key,
+  game text not null references quest.games(id) on delete cascade,
+  role text not null check (role in ('player', 'host')),
+  expires_at timestamptz not null default now() + interval '45 days'
+);
+create table if not exists quest.attempts (
+  kind text not null,
+  game text not null,
+  ip text not null,
+  at timestamptz not null default now()
+);
+create index if not exists attempts_game on quest.attempts (kind, game, at);
+
+alter table quest.author enable row level security;
+alter table quest.games enable row level security;
+alter table quest.files enable row level security;
+alter table quest.sessions enable row level security;
+alter table quest.attempts enable row level security;
+revoke all on all tables in schema quest from public, anon, authenticated;
+
+-- ---------- внутренние функции ----------
+
+create or replace function quest.digest(p text) returns bytea
+language sql immutable set search_path = '' as $$
+  select pg_catalog.sha256(pg_catalog.convert_to(coalesce(p, ''), 'UTF8'))
+$$;
+
+-- Регистр, пробелы, дефисы и «ё» в пароле не важны: его набирают с телефона.
+create or replace function quest.norm(p text) returns text
+language sql immutable set search_path = '' as $$
+  select replace(btrim(regexp_replace(lower(coalesce(p, '')), '[[:space:]_—–-]+', '-', 'g'), '-'), 'ё', 'е')
+$$;
+
+create or replace function quest.pw_hash(p text) returns text
+language sql volatile set search_path = '' as $$
+  select extensions.crypt(encode(quest.digest(quest.norm(p)), 'hex'), extensions.gen_salt('bf', 10))
+$$;
+
+create or replace function quest.pw_ok(p text, h text) returns boolean
+language sql stable set search_path = '' as $$
+  select extensions.crypt(encode(quest.digest(quest.norm(p)), 'hex'), h) = h
+$$;
+
+create or replace function quest.client_ip() returns text
+language plpgsql stable set search_path = '' as $$
+declare h jsonb;
+begin
+  h := nullif(current_setting('request.headers', true), '')::jsonb;
+  return coalesce(h->>'cf-connecting-ip', h->>'x-real-ip',
+    btrim(regexp_replace(h->>'x-forwarded-for', '^.*,', '')), 'unknown');
+exception when others then
+  return 'unknown';
+end $$;
+
+create or replace function quest.session(p_token text) returns quest.sessions
+language plpgsql stable set search_path = '' as $$
+declare s quest.sessions;
+begin
+  select * into s from quest.sessions
+   where token_hash = quest.digest(p_token) and expires_at > now();
+  if s.game is null then
+    raise exception 'no_session' using errcode = 'P0001';
+  end if;
+  return s;
+end $$;
+
+create or replace function quest.need_author(p_key text) returns void
+language plpgsql stable set search_path = '' as $$
+begin
+  if not exists (select 1 from quest.author where key_hash = quest.digest(btrim(coalesce(p_key, '')))) then
+    raise exception 'bad_author_key' using errcode = 'P0001';
+  end if;
+end $$;
+
+create or replace function quest.fresh_state(p_player jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select jsonb_build_object('at', 0, 'max', 0, 'cl', '[]'::jsonb, 'h',
+    (select jsonb_object_agg(x->>'id', jsonb_build_object(
+        'fl', 3, 'used', false, 'rr', coalesce((x->>'rr')::int, 0), 'gift', ''))
+       from jsonb_array_elements(p_player->'heroes') x))
+$$;
+
+-- Целое число в заданных границах; всё остальное превращается в null
+create or replace function quest.int_in(p jsonb, lo int, hi int) returns int
+language plpgsql immutable set search_path = '' as $$
+declare n numeric;
+begin
+  if p is null or jsonb_typeof(p) <> 'number' then return null; end if;
+  n := p::text::numeric;
+  if n <> trunc(n) or n < lo or n > hi then return null; end if;
+  return n::int;
+end $$;
+
+-- Состояние игры. Игрок получает только открытые места, найденные улики и подаренную вещь.
+create or replace function quest.view(g quest.games, p_role text) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object('ver', g.ver, 'state', g.state) ||
+    case when p_role = 'host' then '{}'::jsonb else jsonb_build_object(
+      'locs', (select coalesce(jsonb_agg(case when i - 1 <= (g.state->>'max')::int then l
+                 else jsonb_build_object('x', l->'x', 'y', l->'y', 'ch', l->'ch') end order by i), '[]'::jsonb)
+                 from jsonb_array_elements(g.host->'locs') with ordinality t(l, i)),
+      'clues', (select coalesce(jsonb_agg(case when g.state->'cl' @> to_jsonb((i - 1)::int)
+                 then jsonb_build_object('t', c->'t', 'x', c->'x') else 'null'::jsonb end order by i), '[]'::jsonb)
+                 from jsonb_array_elements(g.host->'clues') with ordinality t(c, i)),
+      'gifts', (select coalesce(jsonb_object_agg(k, v), '{}'::jsonb)
+                 from jsonb_each(coalesce(g.host->'gifts', '{}'::jsonb)) t(k, v)
+                where exists (select 1 from jsonb_each(g.state->'h') h(id, s) where s->>'gift' = k)))
+    end
+$$;
+
+-- ---------- вход и игра ----------
+
+create or replace function public.quest_login(p_game text, p_password text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  g quest.games; v_ip text := quest.client_ip(); v_role text; v_token text;
+  v_game text := left(lower(coalesce(p_game, '')), 40);
+  v_dummy constant text := '$2a$10$j18Wiv9njTFCzlVfdB6Uf.nf6O15q1fINbiZOBaYf6icHdQfyLlVO';
+begin
+  -- запросы с одного адреса идут по очереди, иначе лимит обходится пачкой одновременных попыток
+  perform pg_advisory_xact_lock(hashtextextended('quest_login:' || v_ip, 0));
+  delete from quest.attempts where at < now() - interval '1 day';
+  if (select count(*) from quest.attempts where kind = 'login' and ip = v_ip and at > now() - interval '10 minutes') >= 15
+     or (select count(*) from quest.attempts where kind = 'login' and game = v_game and at > now() - interval '10 minutes') >= 300 then
+    return jsonb_build_object('ok', false, 'error', 'wait');
+  end if;
+  select * into g from quest.games where id = v_game;
+  if length(coalesce(p_password, '')) <= 200 then
+    -- обе проверки выполняются всегда, чтобы время ответа ничего не подсказывало
+    if quest.pw_ok(p_password, coalesce(g.player_hash, v_dummy)) and g.id is not null then v_role := 'player'; end if;
+    if quest.pw_ok(p_password, coalesce(g.host_hash, v_dummy)) and g.id is not null then v_role := 'host'; end if;
+  end if;
+  if v_role is null then
+    insert into quest.attempts (kind, game, ip) values ('login', v_game, v_ip);
+    return jsonb_build_object('ok', false, 'error', 'bad');
+  end if;
+  delete from quest.sessions where expires_at < now();
+  v_token := encode(extensions.gen_random_bytes(32), 'hex');
+  insert into quest.sessions (token_hash, game, role) values (quest.digest(v_token), g.id, v_role);
+  return jsonb_build_object('ok', true, 'token', v_token, 'role', v_role);
+end $$;
+
+create or replace function public.quest_load(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare s quest.sessions := quest.session(p_token); g quest.games;
+begin
+  select * into g from quest.games where id = s.game;
+  return quest.view(g, s.role) || jsonb_build_object('role', s.role, 'player', g.player)
+    || case when s.role = 'host' then jsonb_build_object('host', g.host) else '{}'::jsonb end;
+end $$;
+
+create or replace function public.quest_file(p_token text, p_name text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare s quest.sessions := quest.session(p_token);
+begin
+  return (select jsonb_build_object('mime', f.mime, 'data', encode(f.data, 'base64'))
+            from quest.files f where f.game = s.game and f.name = p_name);
+end $$;
+
+create or replace function public.quest_state(p_token text, p_ver bigint default 0) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare s quest.sessions := quest.session(p_token); g quest.games;
+begin
+  if (select ver from quest.games where id = s.game) = p_ver then
+    return jsonb_build_object('ver', p_ver);
+  end if;
+  select * into g from quest.games where id = s.game;
+  return quest.view(g, s.role);
+end $$;
+
+-- Игрок меняет только отметку «сила использована» и тратит перебросы
+create or replace function public.quest_player_set(p_token text, p_hero text, p_patch jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare s quest.sessions := quest.session(p_token); g quest.games; h jsonb; n int;
+begin
+  select * into g from quest.games where id = s.game for update;
+  h := g.state->'h'->p_hero;
+  if h is null then raise exception 'bad_hero' using errcode = 'P0001'; end if;
+  if jsonb_typeof(p_patch->'used') = 'boolean' then h := h || jsonb_build_object('used', p_patch->'used'); end if;
+  n := quest.int_in(p_patch->'rr', 0, (h->>'rr')::int);
+  if n is not null then h := h || jsonb_build_object('rr', n); end if;
+  update quest.games set state = jsonb_set(state, array['h', p_hero], h), ver = ver + 1
+   where id = g.id returning * into g;
+  return quest.view(g, s.role);
+end $$;
+
+create or replace function public.quest_code(p_token text, p_code text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare s quest.sessions := quest.session(p_token); g quest.games; v_i int;
+begin
+  select * into g from quest.games where id = s.game for update;
+  if (select count(*) from quest.attempts where kind = 'code' and game = g.id and at > now() - interval '5 minutes') >= 25 then
+    return jsonb_build_object('ok', false, 'error', 'wait');
+  end if;
+  select i - 1 into v_i from jsonb_array_elements(g.host->'clues') with ordinality t(c, i) where c->>'code' = p_code limit 1;
+  if v_i is null then
+    insert into quest.attempts (kind, game, ip) values ('code', g.id, quest.client_ip());
+    return jsonb_build_object('ok', false, 'error', 'bad');
+  end if;
+  if not g.state->'cl' @> to_jsonb(v_i) then
+    update quest.games set state = jsonb_set(state, '{cl}', state->'cl' || to_jsonb(v_i)), ver = ver + 1
+     where id = g.id returning * into g;
+  end if;
+  return quest.view(g, s.role) || jsonb_build_object('ok', true, 'i', v_i);
+end $$;
+
+create or replace function public.quest_host_set(p_token text, p_patch jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  s quest.sessions := quest.session(p_token); g quest.games; st jsonb; h jsonb; k text; v jsonb;
+  n int; m int; v_locs int; v_clues int;
+begin
+  if s.role <> 'host' then raise exception 'host_only' using errcode = 'P0001'; end if;
+  select * into g from quest.games where id = s.game for update;
+  st := g.state; v_locs := jsonb_array_length(g.host->'locs'); v_clues := jsonb_array_length(g.host->'clues');
+  n := quest.int_in(p_patch->'loc'->'at', 0, v_locs - 1);
+  m := quest.int_in(p_patch->'loc'->'max', 0, v_locs - 1);
+  if n is not null and m is not null then
+    st := st || jsonb_build_object('at', n, 'max', greatest(n, m));
+  end if;
+  if jsonb_typeof(p_patch->'cl') = 'array' then
+    st := st || jsonb_build_object('cl', (select coalesce(jsonb_agg(distinct i), '[]'::jsonb)
+      from (select quest.int_in(e, 0, v_clues - 1) i from jsonb_array_elements(p_patch->'cl') e) q where i is not null));
+  end if;
+  if jsonb_typeof(p_patch->'h') = 'object' then
+    for k, v in select * from jsonb_each(p_patch->'h') loop
+      h := st->'h'->k;
+      continue when h is null or jsonb_typeof(v) <> 'object';
+      if quest.int_in(v->'fl', 0, 5) is not null then h := h || jsonb_build_object('fl', v->'fl'); end if;
+      if quest.int_in(v->'rr', 0, 9) is not null then h := h || jsonb_build_object('rr', v->'rr'); end if;
+      if jsonb_typeof(v->'used') = 'boolean' then h := h || jsonb_build_object('used', v->'used'); end if;
+      if jsonb_typeof(v->'gift') = 'string' and (v->>'gift' = '' or g.host->'gifts' ? (v->>'gift')) then
+        h := h || jsonb_build_object('gift', v->'gift');
+      end if;
+      st := jsonb_set(st, array['h', k], h);
+    end loop;
+  end if;
+  update quest.games set state = st, ver = ver + 1 where id = g.id returning * into g;
+  return quest.view(g, s.role);
+end $$;
+
+-- ---------- загрузка игр автором ----------
+
+create or replace function public.quest_author_list(p_key text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform quest.need_author(p_key);
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'title', player->>'title', 'updated', updated_at)
+                 order by updated_at desc), '[]'::jsonb) from quest.games);
+end $$;
+
+-- Пустой пароль оставляет прежний, пустой набор (p_player, p_host) оставляет прежнее содержание
+create or replace function public.quest_author_save(p_key text, p_game text, p_player_pw text, p_host_pw text,
+  p_player jsonb, p_host jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare g quest.games; v_ph text; v_hh text; v_state jsonb; v_new boolean;
+  v_pp text := nullif(quest.norm(p_player_pw), ''); v_hp text := nullif(quest.norm(p_host_pw), '');
+begin
+  perform quest.need_author(p_key);
+  p_player := nullif(p_player, 'null'::jsonb); p_host := nullif(p_host, 'null'::jsonb);
+  if coalesce(p_game, '') !~ '^[a-z0-9][a-z0-9-]{1,39}$' then raise exception 'bad_game_id' using errcode = 'P0001'; end if;
+  select * into g from quest.games where id = p_game for update;
+  v_new := g.id is null;
+  if v_new and (v_pp is null or v_hp is null) then raise exception 'need_passwords' using errcode = 'P0001'; end if;
+  if v_new and (p_player is null or p_host is null) then raise exception 'need_pack' using errcode = 'P0001'; end if;
+  if length(v_pp) < 8 or length(v_hp) < 8 then raise exception 'short_password' using errcode = 'P0001'; end if;
+  if v_pp = v_hp or (v_hp is null and quest.pw_ok(v_pp, g.host_hash)) or (v_pp is null and quest.pw_ok(v_hp, g.player_hash)) then
+    raise exception 'same_password' using errcode = 'P0001';
+  end if;
+  v_ph := case when v_pp is null then g.player_hash else quest.pw_hash(v_pp) end;
+  v_hh := case when v_hp is null then g.host_hash else quest.pw_hash(v_hp) end;
+  if p_player is not null and (jsonb_typeof(p_player->'heroes') is distinct from 'array'
+      or jsonb_typeof(p_host->'locs') is distinct from 'array' or jsonb_typeof(p_host->'clues') is distinct from 'array') then
+    raise exception 'bad_pack' using errcode = 'P0001';
+  end if;
+  -- новая версия той же игры сохраняет ход, если состав героев, мест и улик прежний
+  v_state := case
+    when p_player is null then g.state
+    when not v_new
+      and jsonb_path_query_array(g.player, '$.heroes[*].id') = jsonb_path_query_array(p_player, '$.heroes[*].id')
+      and jsonb_array_length(g.host->'locs') = jsonb_array_length(p_host->'locs')
+      and jsonb_array_length(g.host->'clues') = jsonb_array_length(p_host->'clues') then g.state
+    else quest.fresh_state(p_player) end;
+  insert into quest.games (id, player_hash, host_hash, player, host, state)
+    values (p_game, v_ph, v_hh, coalesce(p_player, g.player), coalesce(p_host, g.host), v_state)
+  on conflict (id) do update set player_hash = excluded.player_hash, host_hash = excluded.host_hash,
+    player = excluded.player, host = excluded.host, state = excluded.state,
+    ver = quest.games.ver + 1, updated_at = now();
+  -- смена пароля закрывает вход со всех устройств, где он был введён
+  if not v_new and v_pp is not null then delete from quest.sessions where game = p_game and role = 'player'; end if;
+  if not v_new and v_hp is not null then delete from quest.sessions where game = p_game and role = 'host'; end if;
+  return jsonb_build_object('ok', true, 'new', v_new);
+end $$;
+
+create or replace function public.quest_author_file(p_key text, p_game text, p_name text, p_mime text, p_data text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform quest.need_author(p_key);
+  if p_mime !~ '^image/(jpeg|png|webp)$' then raise exception 'bad_file' using errcode = 'P0001'; end if;
+  insert into quest.files (game, name, mime, data) values (p_game, p_name, p_mime, decode(p_data, 'base64'))
+  on conflict (game, name) do update set mime = excluded.mime, data = excluded.data;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.quest_author_delete(p_key text, p_game text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform quest.need_author(p_key);
+  delete from quest.games where id = p_game;
+  return jsonb_build_object('ok', found);
+end $$;
+
+-- ---------- права ----------
+
+revoke all on all functions in schema quest from public, anon, authenticated;
+do $$
+declare f regprocedure;
+begin
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and p.proname like 'quest\_%' loop
+    execute format('revoke all on function %s from public', f);
+    execute format('grant execute on function %s to anon, authenticated', f);
+  end loop;
+end $$;
+notify pgrst, 'reload schema';
+
+-- ---------- ключ автора ----------
+-- Показывается один раз, в базе остаётся только его отпечаток.
+-- Потеряли ключ: выполните  delete from quest.author;  и запустите этот файл ещё раз.
+create or replace function quest.first_author_key() returns text
+language plpgsql set search_path = '' as $$
+declare k text := encode(extensions.gen_random_bytes(20), 'hex');
+begin
+  insert into quest.author (key_hash) values (quest.digest(k)) on conflict do nothing;
+  return case when found then k else 'Ключ уже создан раньше, он не изменился' end;
+end $$;
+revoke all on function quest.first_author_key() from public, anon, authenticated;
+select quest.first_author_key() as "Ключ автора";

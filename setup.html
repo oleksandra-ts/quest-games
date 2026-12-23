@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Загрузка игры</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Philosopher:wght@400;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/setup.css">
+</head>
+<body>
+<main class="wrap">
+  <h1>Загрузка игры</h1>
+  <p class="lead">Эта страница кладёт игру в твоё закрытое хранилище. Без ключа автора она ничего не сделает.</p>
+  <div class="glass box warn" id="stop" role="alert" hidden></div>
+  <form id="form">
+    <section class="glass box"><h2>1. Ключ автора</h2>
+      <p>Его показал Supabase, когда ты запускала установку.</p>
+      <input id="key" type="password" aria-label="Ключ автора" autocomplete="off">
+      <button class="btn ghost" type="button" id="check">Проверить</button><div class="msg" id="mKey" role="status"></div>
+      <div id="games"></div>
+    </section>
+    <section class="glass box"><h2>2. Файл игры</h2>
+      <p>Чтобы только сменить пароли, файл не выбирай.</p>
+      <input id="file" type="file" accept=".json,application/json" aria-label="Файл игры"><div class="msg" id="mFile" role="status"></div>
+      <label for="gid">Имя для ссылки: латиница, цифры, дефис</label><input id="gid" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40">
+    </section>
+    <section class="glass box"><h2>3. Пароли</h2>
+      <p>Не короче 8 знаков. Регистр, пробелы и «ё» не важны. Если игра уже загружена, пустое поле оставит прежний пароль.</p>
+      <label for="pp">Для игроков</label><div class="pair"><input id="pp" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"><button class="btn ghost" type="button" data-gen="pp">Придумать</button></div>
+      <label for="hp">Для ведущего</label><div class="pair"><input id="hp" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"><button class="btn ghost" type="button" data-gen="hp">Придумать</button></div>
+    </section>
+    <button class="btn wide" id="go">Загрузить игру</button>
+    <div class="msg" id="mGo" role="status"></div>
+  </form>
+  <section class="glass box" id="done" hidden><h2>Готово</h2><p>Сохрани это себе: пароли больше нигде не показываются.</p><textarea id="card" rows="4" readonly aria-label="Ссылка и пароли"></textarea><button class="btn" id="copy">Скопировать</button> <a class="btn ghost" id="open" target="_blank" rel="noopener">Открыть игру</a></section>
+</main>
+<script src="config.js"></script>
+<script type="module" src="js/setup.js"></script>
+</body>
+</html>

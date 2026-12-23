@@ -1,0 +1,9 @@
+/* вход по паролю */
+#login{--acc:#4fd0ff;--acc2:#1d6fd1;background:transparent;backdrop-filter:none}
+#login.over{background:#020611b0;backdrop-filter:blur(6px)}
+#login .kp{width:min(400px,100%)}
+#login input{width:100%;min-height:56px;margin:14px 0 4px;padding:0 16px;border-radius:14px;border:1.5px solid #4fd0ff88;background:#040a18cc;color:#fff;font:700 20px/1.2 Nunito,system-ui,sans-serif;text-align:center}
+#login input:focus{outline:2px solid var(--cy);outline-offset:2px}
+#login .msg{min-height:26px}
+#login .btn+.btn{margin-top:8px}
+#login [hidden]{display:none}

@@ -364,7 +364,7 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   perform quest.need_author(p_key);
   return jsonb_build_object('kit', (select data from quest.kit), 'pack', (select jsonb_build_object(
-    'player', jsonb_build_object('heroes', player->'heroes'),
+    'player', jsonb_build_object('title', player->'title', 'heroes', player->'heroes'),
     'host', jsonb_build_object('locs', host->'locs', 'foes', host->'foes', 'scenes', host->'scenes')) from quest.games where id = p_game));
 end $$;
 

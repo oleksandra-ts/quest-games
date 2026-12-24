@@ -30,15 +30,28 @@ const who = p => {
   const g = p.kind === 'Она' ? 0 : p.kind === 'Он' ? 1 : 2;
   return !p.age ? ['a woman', 'a man', ''][g] : p.age < 13 ? `${p.age}-year-old ${['girl', 'boy', 'child'][g]}` : p.age < 18 ? `${p.age}-year-old teenage ${['girl', 'boy', 'person'][g]}` : `${['woman', 'man', 'person'][g]}, about ${p.age} years old`;
 };
-const spot = l => { const x = +l.x, y = +l.y, v = y < 34 ? 'upper' : y > 66 ? 'lower' : 'middle', h = x < 34 ? 'left' : x > 66 ? 'right' : 'centre'; return v === 'middle' && h === 'centre' ? 'centre' : `${v} ${h}` };
+const spot = l => { const x = +l.x, y = +l.y, v = y < 34 ? 'upper' : y > 66 ? 'lower' : 'middle', h = x < 34 ? 'left' : x > 66 ? 'right' : 'centre'; return (v === 'middle' && h === 'centre' ? 'centre' : `${v} ${h}`) + ` (about ${Math.round(x)}% from the left, ${Math.round(y)}% from the top)` };
 
-/* own — правки автора: {world, extra, desc: {ключ: текст}, photo: {ключ: да/нет}, add: [{key, title}], hide: [ключ]} */
+/* Промпт целиком на английском: описание режем на части, русские берём из готовых переводов, недостающие отдаём наверх */
+const RU = /[\u0400-\u04ff]/, LABEL = {'обязательно: ': 'must have: ', 'с собой: ': 'carries: '};
+export const isRussian = s => RU.test(s);
+function english(text, dict, used, need) {
+  return text.split('\n').map(line => line.split('; ').map(part => {
+    const k = Object.keys(LABEL).find(l => part.startsWith(l)), t = (k ? part.slice(k.length) : part).trim();
+    let en = t;
+    if (RU.test(t)) { en = Object.hasOwn(dict, t) ? dict[t] : ''; if (en) used[t] = en; else need.add(t) }
+    return (k ? LABEL[k] : '') + en;
+  }).join('; ')).join('\n');
+}
+
+/* own — правки автора: {world, extra, desc: {ключ: текст}, en: {по-русски: перевод}, photo: {ключ: да/нет}, add: [{key, title}], hide: [ключ]} */
 export function build(kit, own, answers, pack) {
-  const A = readAnswers(answers), desc = own.desc || {}, items = [];
+  const A = readAnswers(answers), desc = own.desc || {}, ready = kit.ready?.[pack?.player?.title] || {}, dict = own.en || {}, en = {}, items = [];
   const byName = n => kit.worlds.find(w => w.name === n), picked = (A?.worlds || []).map(byName).filter(Boolean);
-  const base = kit.worlds.find(w => w.id === own.world) || picked[0] || kit.worlds[0], extra = own.extra ?? (own.world ? '' : picked[1] ? 'blended with ' + picked[1].world : A?.own || '');
-  const W = {...base, world: base.world + (extra ? ', ' + extra : '')}, soft = !A || A.players.some(p => p.age && p.age < 12);
-  const push = (kind, key, name, sub, text, more = {}) => { if (!(own.hide || []).includes(key)) items.push({kind, key, title: name, sub, desc: desc[key] ?? text, own: key in desc, ...more}) };
+  const base = kit.worlds.find(w => w.id === own.world) || picked[0] || kit.worlds[0], extra = own.extra ?? (own.world ? '' : ready.extra ? ready.extra : picked[1] ? 'blended with ' + picked[1].world : A?.own || '');
+  const extraNeed = new Set(), extraEn = english(extra, dict, en, extraNeed);
+  const look = own.world ? base : {...base, ...ready.world}, W = {...look, world: look.world + (extraEn ? ', ' + extraEn : '')}, soft = !A || A.players.some(p => p.age && p.age < 12);
+  const push = (kind, key, name, sub, text, more = {}) => { if (!(own.hide || []).includes(key)) items.push({kind, key, title: name, sub, desc: desc[key] ?? ready[more.id || key] ?? text, own: key in desc, ...more}) };
 
   const locs = pack?.host?.locs || [];
   const spots = locs.length ? locs.map(spot) : kit.spots;
@@ -48,7 +61,7 @@ export function build(kit, own, answers, pack) {
   const match = p => { const i = left.findIndex(h => same(h.name, p.hero) || same(h.name, p.name)); return i < 0 ? null : left.splice(i, 1)[0] };
   const pairs = (A?.players || []).map(p => [p, match(p)]);
   if (left.length && left.length === pairs.filter(x => !x[1]).length) for (const x of pairs) x[1] ||= left.shift();
-  const hero = (key, name, sub, text, i, h, p) => push('hero', key, name, sub, text, {ratio: '2:3', color: h?.acc ? [h.acc, h.acc2].filter(Boolean).join(' and ') : kit.colors[i % kit.colors.length],
+  const hero = (key, name, sub, text, i, h, p) => push('hero', key, name, sub, text, {id: h && 'hero:' + h.id, ratio: '2:3', color: h?.acc ? [h.acc, h.acc2].filter(Boolean).join(' and ') : kit.colors[i % kit.colors.length],
     young: !p?.age || p.age < 18, photo: own.photo?.[key] ?? !!(p && p.like !== 'Полностью придуманный'), near: p?.like === 'Немного похож'});
   pairs.forEach(([p, h], i) => hero('hero:' + p.name.toLowerCase(), h?.name || p.hero, [h?.title || cap(p.role), p.name].filter(Boolean).join(' · '),
     [who(p), clean(h?.title || p.role), p.look && 'обязательно: ' + p.look, p.item && 'с собой: ' + p.item, p.traits].filter(Boolean).join('; '), i, h, p));
@@ -64,14 +77,14 @@ export function build(kit, own, answers, pack) {
   const fill = (t, o) => t.replace(/\{(\w+)\}/g, (m, k) => o[k] ?? '').split('\n').filter(l => l.trim()).join('\n');
   const taboo = Object.entries(kit.taboo).filter(([k]) => A?.taboo.includes(k)).map(x => x[1]);
   for (const it of items) {
-    const avoid = [kit.avoid.base, it.kind === 'map' ? kit.avoid.map : kit.avoid.char, ...taboo, soft ? kit.avoid.soft : ''].filter(Boolean).join(', '), text = it.desc.trim().replace(/\.$/, '');
+    const avoid = [kit.avoid.base, it.kind === 'map' ? kit.avoid.map : kit.avoid.char, ...taboo, soft ? kit.avoid.soft : ''].filter(Boolean).join(', '), need = new Set(extraNeed), full = english(it.desc, dict, en, need), text = full.trim().replace(/\.$/, '');
     const o = {...W, avoid, kind: soft ? kit.kind : '', young: it.young ? kit.young : '', color: it.color, face: it.photo ? kit.face[it.near ? 'some' : 'same'] : '',
-      desc: it.kind === 'map' ? it.desc.split('\n').filter(l => l.trim()).map((l, i) => `${i + 1}. ${cap(spots[i] || 'elsewhere')}: ${l.trim().replace(/\.$/, '')}.`).join('\n') : text};
+      desc: it.kind === 'map' ? full.split('\n').filter(l => l.trim()).map((l, i) => `${i + 1}. ${cap(spots[i] || 'elsewhere')}: ${l.trim().replace(/\.$/, '')}.`).join('\n') : text};
     o.body = fill(kit.body, o); o.style = fill(kit.style, o);
-    it.prompt = text ? fill(kit.tpl[it.kind], o) : '';
+    it.need = it.desc.trim() ? [...need] : []; it.prompt = text && !it.need.length ? fill(kit.tpl[it.kind], o) : '';
   }
   const ask = kit.ask + JSON.stringify({world: W.world, mood: A?.mood || '', story: A?.goal || '', villain: A?.villain || '', items: items.map(i => ({key: i.key, name: i.title, about: i.sub, draft: i.desc}))}, null, 1);
-  return {items, ask, world: base.id, extra, known: !!A || !!pack};
+  return {items, en, need: [...new Set(items.flatMap(i => i.need))], ask, world: base.id, extra, known: !!A || !!pack};
 }
 
 /* Ответ Claude: берём только известные ключи и только текст */

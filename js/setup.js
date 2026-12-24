@@ -1,6 +1,6 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
-import {connect} from './api.js?v=20261224-2';
-import {build, readReply} from './prompts.js?v=20261224-2';
+import {connect} from './api.js?v=20261224-3';
+import {build, readReply, isRussian} from './prompts.js?v=20261224-3';
 const $ = id => document.getElementById(id);
 const ERR = {bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
@@ -95,7 +95,7 @@ function edit(g) {
   cur = g; pack = null; added = []; removed = [];
   $('form').reset(); $('ttl').value = g?.title || ''; $('gid').value = g?.id || ''; $('ans').value = g?.answers || ''; $('wel').value = g?.welcome || ''; $('phs').replaceChildren();
   delete $('gid').dataset.own; for (const m of ['mFile', 'mPh', 'mGo']) say(m, '');
-  say('mReply', ''); say('mGate', ''); own = structuredClone(g?.art || {}); src = null; $('artBox').hidden = true; loadArt(g);
+  say('mReply', ''); say('mGate', ''); say('mTr', ''); made = null; own = structuredClone(g?.art || {}); src = null; $('artBox').hidden = true; loadArt(g);
   parts(); dirty = false; if (!history.state?.game) history.pushState({game: 1}, ''); show('form'); $('formT').focus({preventScroll: true}); mark();
   for (const name of g?.photos || []) {
     const set = thumb(name);
@@ -118,10 +118,51 @@ async function loadArt(g) {
   const mine = own;
   try { const d = await author('art', {p_game: g?.id || ''}, 20000); if (mine !== own) return; src = d } catch { if (mine === own) $('artP').textContent = 'Промпты пока недоступны: обнови базу в Supabase.'; return }
   if (!src.kit) { $('artP').textContent = 'В базе ещё нет шаблонов промптов: запусти личный текст установки из проекта.'; return }
-  $('artP').textContent = 'Промпты для Magnific собираются из анкеты и файла игры. Исправь описание, и промпт обновится сам.';
+  $('artP').textContent = 'Промпты для Magnific собираются из анкеты и файла игры, всегда на английском. Описания можно писать на русском.';
   $('world').replaceChildren(...src.kit.worlds.map(w => new Option(w.name, w.id))); arts(); $('artBox').hidden = false; mark();
 }
-const remake = () => made = build(src.kit, own, $('ans').value, pack || src.pack);
+const remake = () => { made = build(src.kit, own, $('ans').value, pack || src.pack); trBox(); return made };
+const shown = it => it.prompt || (it.need.length ? 'Промпт появится здесь после перевода описания на английский.' : 'Сначала добавь описание.');
+const fresh = () => { for (const p of $('arts').querySelectorAll('pre')) p.textContent = shown(made.items.find(x => x.key === p.dataset.key)) };
+
+/* Перевод делает сам браузер (Chrome и Edge) на этом устройстве: тексты игры никуда не отправляются */
+const canTranslate = 'Translator' in window, PAIR = {sourceLanguage: 'ru', targetLanguage: 'en'};
+let engine = null, working = null, later = 0;
+function trBox() {
+  const n = made.items.filter(i => i.need.length).length; $('tr').hidden = !n;
+  if (!n || working) return;
+  $('trT').textContent = canTranslate ? `Ждут перевода на английский: ${n}` : 'Этот браузер не умеет переводить. Открой страницу в Chrome на компьютере или сделай описания через Claude, это ниже.';
+  $('trGo').hidden = !canTranslate;
+}
+function translate() { return working ??= run().finally(() => { working = null; trBox() }) }
+async function run() {
+  const mine = own; $('trGo').disabled = true; say('mTr', '');
+  try {
+    $('trT').textContent = 'Перевожу на английский…';
+    engine ??= await Translator.create({...PAIR, monitor: m => m.addEventListener('downloadprogress', e => { $('trT').textContent = `Браузер один раз скачивает переводчик: ${Math.round(e.loaded * 100)}%` })});
+    for (const t of made.need) {
+      const en = (await engine.translate(t)).trim(); if (mine !== own) return false;
+      if (en && !isRussian(en)) (own.en ??= {})[t] = en;
+    }
+    remake(); fresh();
+    if (made.need.length) say('mTr', 'Не всё перевелось. Поправь описание или впиши его на английском.', false);
+    return !made.need.length;
+  } catch { engine = null; say('mTr', 'Перевести не получилось. Нажми ещё раз или сделай описания через Claude, это ниже.', false); return false } finally { $('trGo').disabled = false }
+}
+/* сами переводим, только если переводчик уже скачан: скачивание браузер разрешает лишь по нажатию */
+function soon(ms) {
+  clearTimeout(later); if (!canTranslate) return;
+  later = setTimeout(async () => { try { if (made?.need.length && (engine || await Translator.availability(PAIR) === 'available')) await translate() } catch { /* останется кнопка */ } }, ms);
+}
+async function copyPrompt(btn, items, value) {
+  if (items().some(i => i.need.length)) {
+    if (!canTranslate) { $('tr').scrollIntoView({block: 'center'}); return }
+    if (!await translate()) { $('tr').scrollIntoView({block: 'center'}); return }
+    if (!navigator.userActivation?.isActive) { say('mTr', ''); const t = btn.querySelector('span'); btn.was ??= t.textContent; t.textContent = 'Готово, нажми ещё раз'; return }
+  }
+  if (value()) copy(btn, value());
+}
+$('trGo').addEventListener('click', translate);
 const touched = () => { dirty = true; say('mGo', '') };
 function arts() {
   if (!src?.kit) return;
@@ -129,31 +170,32 @@ function arts() {
   remake(); $('world').value = made.world; $('extra').value = made.extra;
   $('arts').replaceChildren(...made.items.map(it => {
     const box = el('article', 'art ' + it.kind, ''), top = el('div', 'top', ''), head = el('div', '', ''), ta = document.createElement('textarea'), acts = el('div', 'acts', '');
-    const now = () => made.items.find(x => x.key === it.key).prompt;
+    const now = () => made.items.find(x => x.key === it.key);
     head.append(el('h3', '', it.title), el('small', '', it.sub)); top.append(head);
     ta.rows = it.kind === 'map' ? 7 : 5; ta.maxLength = 3000; ta.value = it.desc; ta.placeholder = 'Внешность, одежда, предмет, поза'; ta.setAttribute('aria-label', 'Описание: ' + it.title);
-    const pre = el('pre', '', it.prompt); pre.dataset.key = it.key;
+    const pre = el('pre', '', shown(it)); pre.dataset.key = it.key;
     const back = button('ico', 'back', 'Вернуть исходное описание', () => { delete own.desc[it.key]; touched(); arts() }, true); back.hidden = !it.own || it.added; top.append(back, el('span', 'tag', it.ratio));
-    ta.addEventListener('input', () => { (own.desc ??= {})[it.key] = ta.value; back.hidden = !!it.added; remake(); pre.textContent = now() });
+    ta.addEventListener('input', () => { (own.desc ??= {})[it.key] = ta.value; back.hidden = !!it.added; remake(); pre.textContent = shown(now()); soon(900) });
     box.append(top, ta);
     if (it.kind === 'hero') {
       const l = el('label', 'photo', ''), c = document.createElement('input'); c.type = 'checkbox'; c.checked = it.photo;
-      c.addEventListener('change', () => { (own.photo ??= {})[it.key] = c.checked; remake(); pre.textContent = now() }); l.append(c, 'Похож на человека, приложу фото'); box.append(l);
+      c.addEventListener('change', () => { (own.photo ??= {})[it.key] = c.checked; remake(); pre.textContent = shown(now()) }); l.append(c, 'Похож на человека, приложу фото'); box.append(l);
     }
     const eye = button('ico', 'eye', 'Показать промпт', () => { pre.isConnected ? pre.remove() : box.append(pre) }, true);
-    acts.append(button('sm', 'copy', 'Скопировать', e => copy(e.currentTarget, now())), eye);
+    acts.append(button('sm', 'copy', 'Скопировать', e => copyPrompt(e.currentTarget, () => [now()], () => now().prompt)), eye);
     if (it.kind !== 'map') acts.append(button('ico', 'bin', 'Убрать: ' + it.title, () => {
       if (it.added) own.add = own.add.filter(x => x.key !== it.key); else (own.hide ??= []).push(it.key);
       if (own.desc) delete own.desc[it.key]; touched(); arts();
     }, true));
     box.append(acts); if (open.has(it.key)) box.append(pre); return box;
   }));
+  soon(0);
   if (own.hide?.length) $('arts').append(button('sm', 'back', `Вернуть убранных: ${own.hide.length}`, () => { delete own.hide; touched(); arts() }));
 }
 $('ans').addEventListener('change', arts);
 $('world').addEventListener('change', () => { own.world = $('world').value; own.extra ??= ''; arts() });
-$('extra').addEventListener('input', () => { own.extra = $('extra').value; remake(); for (const p of $('arts').querySelectorAll('pre')) p.textContent = made.items.find(x => x.key === p.dataset.key).prompt });
-$('artAll').addEventListener('click', () => made && copy($('artAll'), made.items.filter(i => i.prompt).map(i => `${i.title} (${i.ratio})\n${i.prompt}`).join('\n\n———\n\n')));
+$('extra').addEventListener('input', () => { own.extra = $('extra').value; remake(); fresh(); soon(900) });
+$('artAll').addEventListener('click', () => made && copyPrompt($('artAll'), () => made.items, () => made.items.filter(i => i.prompt).map((i, n) => `${n + 1}. ${{map: 'Map', hero: 'Hero', vil: 'Villain', side: 'Character'}[i.kind]} (${i.ratio})\n${i.prompt}`).join('\n\n———\n\n')));
 $('askCopy').addEventListener('click', () => copy($('askCopy'), made.ask));
 $('replyGo').addEventListener('click', () => {
   const d = readReply($('reply').value, made.items);
@@ -231,6 +273,7 @@ $('form').addEventListener('submit', async e => {
   $('go').disabled = true;
   try {
     say('mGo', 'Сохраняю…');
+    if (made && src?.kit) own.en = remake().en;
     await author('form', {p_game, p_title, p_answers: $('ans').value, p_welcome: cur?.live ? $('wel').value.trim() : null, p_art: own});
     cur ??= {id: p_game, title: p_title, live: false}; $('gid').readOnly = true;
     while (removed.length) { await author('photo_set', {p_game, p_name: removed[0], p_data: null}); removed.shift() }

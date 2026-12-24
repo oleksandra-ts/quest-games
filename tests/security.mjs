@@ -72,6 +72,7 @@ await test('анкету и фото видит только автор, чер�
   for (const p_game of ['one', 'draft']) { await ok('quest_author_form', {p_key, p_game, p_title: 'Имя', p_answers: 'АНКЕТА'}); await ok('quest_author_photo_set', {p_key, p_game, p_name: 'фото', p_data: px}) }
   const l = await ok('quest_author_list', {p_key}); assert.deepEqual(l.map(g => [g.id, g.live, g.photos.length]).sort(), [['draft', false, 1], ['one', true, 1], ['two', true, 0]]);
   for (const p_token of [P1, H1]) { assert.ok(!JSON.stringify(await ok('quest_load', {p_token})).includes('АНКЕТА')); assert.equal(await ok('quest_file', {p_token, p_name: 'фото'}), null) }
+  await ok('quest_author_form', {p_key, p_game: 'one', p_title: 'Имя', p_answers: 'АНКЕТА', p_welcome: ' Привет '}); assert.deepEqual(await ok('quest_hello', {p_game: 'one'}), {title: 'Игра ONE', text: 'Привет'});
   assert.equal(await ok('quest_hello', {p_game: 'draft'}), null); assert.equal((await login('draft', '')).ok, false);
   await ok('quest_author_delete', {p_key, p_game: 'draft'}); assert.equal((await ok('quest_author_list', {p_key})).length, 2); assert.equal((await pool.query("select count(*)::int n from quest.photos where game='draft'")).rows[0].n, 0) });
 await test('короткие и одинаковые пароли не принимаются', async () => {

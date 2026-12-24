@@ -1,4 +1,4 @@
-/* страница загрузки игры */
+/* страница автора */
 .wrap{max-width:640px;margin:auto;padding:32px 16px 64px}
 .wrap h1{font-size:36px}.wrap h2{font-size:22px;color:#fff}
 .lead,.box p{color:var(--mute);margin:8px 0 12px}
@@ -10,7 +10,8 @@
 #check{margin-top:10px}.msg{text-align:left}.msg:empty{display:none}
 .box textarea{resize:vertical}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
-.part{margin:40px 0 0}
+.part{margin:24px 0 0;overflow-wrap:anywhere}
+.wrap.wide{max-width:1080px}#games{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:20px;align-items:start}#games .box{margin:0}
 [hidden]{display:none!important}
 .box input[readonly]{color:var(--mute);border-style:dashed}.btn.sm{min-height:46px;padding:0 16px;font-size:15px;margin-top:10px}
 .game .st{margin:2px 0 6px;color:var(--pa);font-weight:700}.game .st.live{color:var(--ok)}
@@ -19,6 +20,9 @@
 .phs .x{position:absolute;top:0;right:0;width:44px;height:44px;border:0;border-radius:0 0 0 14px;background:#040a18d9;color:#fff;font-size:24px;line-height:1}
 .game h2{overflow-wrap:anywhere}.glink{display:inline-block;padding:10px 0;color:var(--cy);overflow-wrap:anywhere}.game small{color:var(--mute);font-size:13px}
 .game dl{margin:4px 0 16px}.pwrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 0;border-top:1px solid #8cc8ff2a}
-.pwrow dt{color:var(--mute);font-size:14px;grid-column:1}.pwrow dd{margin:0;grid-column:1;font:700 19px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#fff;overflow-wrap:anywhere;user-select:all}.pwrow dd.none{font:700 15px/1.4 Nunito,system-ui,sans-serif;color:var(--pa);user-select:auto}
-.pwrow .btn{grid-column:2;grid-row:1/3}.game .btn{min-height:46px;padding:0 16px;font-size:15px}.gacts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.pwrow dt{color:var(--mute);font-size:14px;grid-column:1}.pwrow dd{margin:0;grid-column:1;font:700 19px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#fff;overflow-wrap:anywhere;user-select:all}.pwrow dd.dots{letter-spacing:.2em}.pwrow dd.none{font:700 15px/1.4 Nunito,system-ui,sans-serif;color:var(--pa);user-select:auto}.pwrow dd.none.dots{color:var(--mute)}
+.pwrow .btn{grid-column:2;grid-row:1/3}.game .btn{min-height:46px;padding:0 13px;font-size:15px}.gacts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
 a.btn{display:inline-grid;place-items:center;text-decoration:none;color:inherit}
+#mList{margin:0 0 14px}
+.box input[type=file]::file-selector-button{min-height:46px;margin-right:12px;padding:0 18px;border-radius:999px;border:1px solid #4fd0ff80;background:#0e1a3c;color:#fff;font:800 15px Nunito,system-ui,sans-serif;cursor:pointer}
+@media(max-width:520px){.pair{grid-template-columns:1fr}.wrap h1{font-size:32px}}

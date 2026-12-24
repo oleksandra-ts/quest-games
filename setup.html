@@ -14,9 +14,9 @@
 <link rel="stylesheet" href="css/setup.css">
 </head>
 <body>
-<main class="wrap">
-  <h1>Мои игры</h1>
-  <p class="lead">Анкеты, ссылки и пароли всех игр. Страница открывается только по ключу автора.</p>
+<main class="wrap" id="wrap">
+  <h1 id="top">Мои игры</h1>
+  <p class="lead" id="lead">Анкеты, ссылки и пароли всех игр. Страница открывается только по ключу автора.</p>
   <div class="glass box warn" id="stop" role="alert" hidden></div>
   <form class="glass box" id="auth"><h2>Ключ автора</h2>
     <p>Его показал Supabase, когда ты запускала установку. Разреши браузеру его запомнить, и вводить ключ заново не придётся.</p>
@@ -25,7 +25,7 @@
     <button class="btn" id="check">Войти</button><div class="msg" id="mKey" role="status"></div>
   </form>
   <div id="list" hidden>
-    <button class="btn" id="new" type="button">Новая игра</button><div class="msg" id="mList" role="status"></div>
+    <div class="gacts"><button class="btn" id="new" type="button">Новая игра</button><button class="btn ghost" id="eye" type="button" aria-pressed="false">Показать пароли</button></div><div class="msg" id="mList" role="status"></div>
     <div id="games"></div>
   </div>
   <form id="form" hidden>
@@ -45,7 +45,7 @@
     <section class="glass box"><h2>Файл игры</h2>
       <p id="fileP"></p>
       <input id="file" type="file" accept=".json,application/json" aria-label="Файл игры"><div class="msg" id="mFile" role="status"></div>
-      <div id="welBox" hidden><label for="wel">Приветствие на первом экране</label><textarea id="wel" rows="3" maxlength="240"></textarea><p>Название и приветствие видны до пароля, поэтому без имён и подсказок.</p></div>
+      <div id="welBox" hidden><label for="wel">Приветствие на первом экране</label><textarea id="wel" rows="5" maxlength="240"></textarea><p>Название и приветствие видны до пароля, поэтому без имён и подсказок.</p></div>
     </section>
     <section class="glass box" id="pws" hidden><h2>Пароли</h2>
       <p id="pwP"></p>

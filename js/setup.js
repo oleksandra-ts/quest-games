@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const ERR = {bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
 const say = (id, t, ok) => { $(id).textContent = t; $(id).className = 'msg ' + (ok === true ? 'ok' : ok === false ? 'fa' : '') };
-let db, pack = null, games = [], cur = null, dirty = false, added = [], removed = [];
+let db, pack = null, games = [], cur = null, dirty = false, added = [], removed = [], seen = false;
 const author = (fn, args, ms) => db.rpc('quest_author_' + fn, {p_key: $('key').value.trim(), ...args}, ms);
 
 try { db = connect(window.QUEST) } catch (e) {
@@ -25,7 +25,7 @@ async function copy(btn, value) {
 const link = id => new URL('./?g=' + id, location.href).href;
 
 const line = (name, value, empty) => {
-  const row = el('div', 'pwrow', ''); row.append(el('dt', '', name), el('dd', value ? '' : 'none', value || empty));
+  const row = el('div', 'pwrow', ''); row.append(el('dt', '', name), el('dd', value && seen ? '' : 'none' + (value ? ' dots' : ''), value ? seen ? value : '••••••••' : empty));
   if (value) { const c = el('button', 'btn ghost', 'Скопировать', () => copy(c, value)); c.setAttribute('aria-label', 'Скопировать: ' + name.toLowerCase()); row.append(c) }
   return row;
 };
@@ -34,7 +34,7 @@ function card(g) {
   const n = g.photos?.length, form = g.answers || n ? 'Анкета есть' + (n ? `, фото: ${n}` : '') : 'Анкеты нет';
   box.append(el('h2', '', g.title), el('p', 'st' + (g.live ? ' live' : ''), g.live ? '✓ Можно играть' : '○ Черновик, файл игры не загружен'));
   if (g.live) {
-    const a = el('a', 'glink', url), dl = el('dl', '', ''), none = 'pp' in g ? 'Не сохранён, задай новый' : 'Сначала обнови базу в Supabase';
+    const a = el('a', 'glink', url), dl = el('dl', '', ''), none = 'pp' in g ? 'Ещё не сохранён. Впиши его через «Изменить»' : 'Сначала обнови базу в Supabase';
     a.href = url; a.target = '_blank'; a.rel = 'noopener'; dl.append(line('Пароль игроков', g.pp, none), line('Пароль ведущего', g.hp, none)); box.append(a, dl);
     if (g.pp) { const inv = el('button', 'btn', 'Скопировать для игроков', () => copy(inv, `${g.title}\n${url}\nПароль: ${g.pp}`)); acts.append(inv) }
   }
@@ -42,7 +42,7 @@ function card(g) {
     if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Удалить вместе с анкетой?'; setTimeout(() => { delete del.dataset.sure; del.textContent = 'Удалить' }, 4000); return }
     try { await author('delete', {p_game: g.id}); await list() } catch (e) { say('mList', text(e), false) }
   });
-  acts.append(el('button', 'btn ghost', 'Открыть и изменить', () => edit(g)), del);
+  acts.append(el('button', 'btn ghost', 'Изменить', () => edit(g)), del);
   box.append(acts, el('small', '', form + '. Обновлена ' + new Date(g.updated).toLocaleString('ru', {dateStyle: 'long', timeStyle: 'short'})));
   return box;
 }
@@ -50,7 +50,9 @@ async function list() {
   games = await author('list');
   $('games').replaceChildren(...games.map(card)); say('mList', games.length ? '' : 'Игр пока нет.');
 }
-const show = id => { for (const x of ['auth', 'list', 'form']) $(x).hidden = x !== id; scrollTo(0, 0) };
+const show = id => { for (const x of ['auth', 'list', 'form']) $(x).hidden = x !== id; $('wrap').classList.toggle('wide', id === 'list'); $('top').hidden = $('lead').hidden = id === 'form'; scrollTo(0, 0) };
+/* пароли скрыты, чтобы не попали на снимок экрана; копировать можно и так */
+$('eye').addEventListener('click', () => { seen = !seen; $('eye').textContent = seen ? 'Скрыть пароли' : 'Показать пароли'; $('eye').setAttribute('aria-pressed', seen); $('games').replaceChildren(...games.map(card)) });
 $('auth').addEventListener('submit', async e => {
   e.preventDefault(); say('mKey', 'Проверяю…');
   try { await list(); say('mKey', ''); show('list') } catch (e) { say('mKey', text(e), false) }
@@ -61,7 +63,7 @@ function parts() {
   $('formT').textContent = cur ? cur.title : 'Новая игра';
   $('gid').readOnly = !!cur; $('gidP').hidden = !!cur;
   $('fileP').textContent = cur?.live ? 'Игра уже загружена. Файл нужен, только чтобы её обновить.' : 'Когда игра собрана, выбери её файл. До этого можно сохранить черновик с анкетой.';
-  $('welBox').hidden = !pack; $('pws').hidden = !(pack || cur?.live);
+  $('welBox').hidden = !pack && !cur?.live; $('pws').hidden = !(pack || cur?.live);
   $('pwP').textContent = 'На английском, не короче 8 знаков. Большие и маленькие буквы не различаются.' + (cur?.live ? ' Пустое поле оставит прежний пароль.' : '');
 }
 function thumb(name, src) {
@@ -74,19 +76,25 @@ function thumb(name, src) {
 }
 function edit(g) {
   cur = g; pack = null; added = []; removed = [];
-  $('form').reset(); $('ttl').value = g?.title || ''; $('gid').value = g?.id || ''; $('ans').value = g?.answers || ''; $('phs').replaceChildren();
+  $('form').reset(); $('ttl').value = g?.title || ''; $('gid').value = g?.id || ''; $('ans').value = g?.answers || ''; $('wel').value = g?.welcome || ''; $('phs').replaceChildren();
   delete $('gid').dataset.own; for (const m of ['mFile', 'mPh', 'mGo']) say(m, '');
-  parts(); dirty = false; show('form'); $('formT').focus({preventScroll: true});
+  parts(); dirty = false; if (!history.state?.game) history.pushState({game: 1}, ''); show('form'); $('formT').focus({preventScroll: true});
   for (const name of g?.photos || []) {
     const set = thumb(name);
     author('photo', {p_game: g.id, p_name: name}, 30000).then(f => f && set(`data:${f.mime};base64,${f.data.replace(/\s/g, '')}`)).catch(() => say('mPh', 'Не все фото загрузились. Открой игру ещё раз.', false));
   }
 }
 $('new').addEventListener('click', () => edit(null));
-$('back').addEventListener('click', () => {
-  const b = $('back');
-  if (dirty && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Выйти без сохранения?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'К списку игр' }, 4000); return }
-  delete b.dataset.sure; b.textContent = 'К списку игр'; dirty = false; show('list'); list().catch(e => say('mList', text(e), false));
+/* «К списку» и кнопка «Назад» в браузере работают одинаково; с несохранёнными правками нужно второе нажатие */
+const unsure = () => { delete $('back').dataset.sure; $('back').textContent = 'К списку игр' };
+$('back').addEventListener('click', () => history.back());
+addEventListener('popstate', () => {
+  if ($('form').hidden) return;
+  if ($('go').disabled || dirty && !$('back').dataset.sure) {
+    history.pushState({game: 1}, ''); if ($('go').disabled) return;
+    $('back').dataset.sure = 1; $('back').textContent = 'Выйти без сохранения?'; setTimeout(unsure, 4000); return;
+  }
+  unsure(); dirty = false; show('list'); list().catch(e => say('mList', text(e), false));
 });
 addEventListener('beforeunload', e => { if (dirty) e.preventDefault() });
 $('form').addEventListener('input', () => { dirty = true });
@@ -115,7 +123,7 @@ $('file').addEventListener('change', async () => {
   try {
     const p = JSON.parse(await f.text());
     if (p.format !== 'quest-pack-1' || !p.player?.heroes || !p.host?.scenes || !Array.isArray(p.files)) throw 0;
-    pack = p; $('wel').value = p.player.welcome || ''; if (!$('ttl').value) $('ttl').value = p.player.title || ''; if (!cur && !$('gid').dataset.own && p.id) $('gid').value = p.id;
+    pack = p; if (!cur?.live) $('wel').value = p.player.welcome || ''; if (!$('ttl').value) $('ttl').value = p.player.title || ''; if (!cur && !$('gid').dataset.own && p.id) $('gid').value = p.id;
     say('mFile', `${p.player.title}: героев ${p.player.heroes.length}, картинок ${p.files.length}`, true);
   } catch { say('mFile', ERR.bad_pack, false) }
   parts();
@@ -130,7 +138,7 @@ $('form').addEventListener('submit', async e => {
   $('go').disabled = true;
   try {
     say('mGo', 'Сохраняю…');
-    await author('form', {p_game, p_title, p_answers: $('ans').value});
+    await author('form', {p_game, p_title, p_answers: $('ans').value, p_welcome: cur?.live ? $('wel').value.trim() : null});
     cur ??= {id: p_game, title: p_title, live: false}; $('gid').readOnly = true;
     while (removed.length) { await author('photo_set', {p_game, p_name: removed[0], p_data: null}); removed.shift() }
     while (added.length) { say('mGo', `Сохраняю фото, осталось: ${added.length}`); await author('photo_set', {p_game, p_name: added[0].name, p_data: added[0].src.split(',')[1]}, 120000); added.shift() }
@@ -139,6 +147,6 @@ $('form').addEventListener('submit', async e => {
       say('mGo', `Загружаю картинки: ${i + 1} из ${pack.files.length}`);
       await author('file', {p_game, p_name: f.name, p_mime: f.mime, p_data: f.data}, 120000);
     }
-    dirty = false; await list(); show('list'); say('mList', `«${p_title}»: сохранено`, true);
+    dirty = false; await list(); show('list'); history.back(); say('mList', `«${p_title}»: сохранено`, true);
   } catch (err) { say('mGo', text(err), false) } finally { $('go').disabled = false }
 });

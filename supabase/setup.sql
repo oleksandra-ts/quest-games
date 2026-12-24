@@ -316,22 +316,25 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   perform quest.need_author(p_key);
   return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'live', g.id is not null,
-      'title', coalesce(nullif(f.title, ''), g.player->>'title', id), 'answers', coalesce(f.answers, ''),
+      'title', coalesce(nullif(f.title, ''), g.player->>'title', id), 'answers', coalesce(f.answers, ''), 'welcome', g.player->>'welcome',
       'photos', (select coalesce(jsonb_agg(p.name order by p.name), '[]'::jsonb) from quest.photos p where p.game = id),
       'pp', quest.unbox(g.player_box, p_key), 'hp', quest.unbox(g.host_box, p_key),
       'updated', greatest(f.updated_at, g.updated_at)) order by greatest(f.updated_at, g.updated_at) desc), '[]'::jsonb)
     from quest.forms f full join quest.games g using (id));
 end $$;
 
--- Черновик: рабочее название и ответы анкеты. Игра с тем же именем появляется, когда загружен её файл.
-create or replace function public.quest_author_form(p_key text, p_game text, p_title text, p_answers text) returns jsonb
+-- Черновик: рабочее название и ответы анкеты, у загруженной игры ещё и приветствие. Игра с тем же именем появляется, когда загружен её файл.
+create or replace function public.quest_author_form(p_key text, p_game text, p_title text, p_answers text, p_welcome text default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   perform quest.need_author(p_key);
   if coalesce(p_game, '') !~ '^[a-z0-9][a-z0-9-]{1,39}$' then raise exception 'bad_game_id' using errcode = 'P0001'; end if;
-  if length(p_title) > 200 or length(p_answers) > 200000 then raise exception 'too_long' using errcode = 'P0001'; end if;
+  if length(p_title) > 200 or length(p_answers) > 200000 or length(p_welcome) > 240 then raise exception 'too_long' using errcode = 'P0001'; end if;
   insert into quest.forms (id, title, answers) values (p_game, btrim(coalesce(p_title, '')), coalesce(p_answers, ''))
   on conflict (id) do update set title = excluded.title, answers = excluded.answers, updated_at = now();
+  if p_welcome is not null then
+    update quest.games set player = player || jsonb_build_object('welcome', btrim(p_welcome)) where id = p_game;
+  end if;
   return jsonb_build_object('ok', true);
 end $$;
 

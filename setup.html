@@ -6,54 +6,112 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#e6e6ea">
 <title>Мои игры</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Philosopher:wght@400;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/game.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@300..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/setup.css">
 </head>
 <body>
-<main class="wrap" id="wrap">
-  <h1 id="top">Мои игры</h1>
-  <p class="lead" id="lead">Анкеты, ссылки и пароли всех игр. Страница открывается только по ключу автора.</p>
-  <div class="glass box warn" id="stop" role="alert" hidden></div>
-  <form class="glass box" id="auth"><h2>Ключ автора</h2>
-    <p>Его показал Supabase, когда ты запускала установку. Разреши браузеру его запомнить, и вводить ключ заново не придётся.</p>
+<svg hidden>
+  <symbol id="i-die" viewBox="0 0 24 24"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4zM12 2.8 7.2 14h9.6zM4 7.4 7.2 14 12 21.2 16.8 14 20 7.4M4 16.6 7.2 14M20 16.6 16.8 14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="3"/><path d="M15.5 8.5V7a2.5 2.5 0 0 0-2.5-2.5H7A2.5 2.5 0 0 0 4.5 7v6A2.5 2.5 0 0 0 7 15.5h1.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5.5 12.5 4.2 4.2L18.5 8"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4.5 19.5l1-4.2L16 4.8a1.8 1.8 0 0 1 2.6 0l.6.6a1.8 1.8 0 0 1 0 2.6L8.7 18.5zM14 6.8l3.2 3.2"/></symbol>
+  <symbol id="i-bin" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2V7M6.5 7l.8 11.2c.1 1 .8 1.8 1.8 1.8h5.8c1 0 1.7-.8 1.8-1.8L17.5 7M10.2 11v5M13.8 11v5"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M8 16 17 7M9.5 7H17v7.5"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="3.5"/><path d="M9 9h6M9 12.5h6M9 16h3.5"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h5l8 8a2 2 0 0 1 0 2.8l-4.7 4.7a2 2 0 0 1-2.8 0l-8-8z"/><circle cx="8.5" cy="8.5" r="1.2"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9M4.5 15v2.5a2.5 2.5 0 0 0 2.5 2.5h10a2.5 2.5 0 0 0 2.5-2.5V15"/></symbol>
+  <symbol id="i-pic" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 4.6-3.6a2 2 0 0 1 2.5.1L13 15l2.4-2.3a2 2 0 0 1 2.7 0l2.4 2.2"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4.5H7.5A2.5 2.5 0 0 0 5 7v10a2.5 2.5 0 0 0 2.5 2.5H10M10.5 12H20M16.5 8.5 20 12l-3.5 3.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/></symbol>
+</svg>
+<main class="shell">
+  <div class="note bad" id="stop" role="alert" hidden></div>
+
+  <form class="card login" id="auth">
+    <span class="mark"><svg><use href="#i-die"/></svg></span>
+    <h1>Мои игры</h1>
+    <p>Анкеты, ссылки и пароли всех игр. Введи ключ автора, который показал Supabase, и разреши браузеру его запомнить.</p>
     <input type="text" name="username" value="quest-author" autocomplete="username" hidden>
-    <input id="key" name="password" type="password" aria-label="Ключ автора" autocomplete="current-password" required>
-    <button class="btn" id="check">Войти</button><div class="msg" id="mKey" role="status"></div>
+    <label for="key">Ключ автора</label>
+    <input id="key" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn dark wide" id="check">Войти</button><div class="msg" id="mKey" role="status"></div>
   </form>
+
   <div id="list" hidden>
-    <div class="gacts"><button class="btn" id="new" type="button">Новая игра</button><button class="btn ghost" id="eye" type="button" aria-pressed="false">Показать пароли</button></div><div class="msg" id="mList" role="status"></div>
-    <div id="games"></div>
+    <header class="bar"><span class="brand"><span class="mark"><svg><use href="#i-die"/></svg></span>Мои игры</span>
+      <label class="find"><svg><use href="#i-search"/></svg><input id="q" type="search" placeholder="Найти игру" aria-label="Найти игру" autocomplete="off"></label>
+      <button class="btn" id="eye" type="button" aria-pressed="false"><svg><use href="#i-eye"/></svg><span>Показать пароли</span></button>
+      <button class="btn dark" id="new" type="button"><svg><use href="#i-plus"/></svg>Новая игра</button>
+      <button class="btn round" id="out" type="button" aria-label="Выйти" title="Выйти"><svg><use href="#i-out"/></svg></button>
+    </header>
+    <div class="stats" id="stats" role="group" aria-label="Какие игры показать"></div>
+    <div class="msg" id="mList" role="status"></div>
+    <div class="games" id="games"></div>
   </div>
-  <form id="form" hidden>
-    <button class="btn ghost" type="button" id="back">К списку игр</button>
-    <h2 class="part" id="formT" tabindex="-1"></h2>
-    <section class="glass box"><h2>Название</h2>
-      <label for="ttl">Как называется игра</label><input id="ttl" autocomplete="off" maxlength="200" required>
-      <label for="gid">Имя для ссылки: латиница, цифры, дефис</label><input id="gid" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" required><p id="gidP">После сохранения его уже не поменять.</p>
-    </section>
-    <section class="glass box"><h2>Анкета</h2>
-      <p>Вставь ответы заказчика текстом. Их и фото видишь только ты.</p>
-      <label for="ans">Ответы</label><textarea id="ans" rows="10" maxlength="200000"></textarea>
-      <button class="btn ghost sm" type="button" id="ansCopy">Скопировать анкету</button>
-      <div class="phs" id="phs"></div>
-      <label for="ph">Добавить фото</label><input id="ph" type="file" accept="image/*" multiple><div class="msg" id="mPh" role="status"></div>
-    </section>
-    <section class="glass box"><h2>Файл игры</h2>
-      <p id="fileP"></p>
-      <input id="file" type="file" accept=".json,application/json" aria-label="Файл игры"><div class="msg" id="mFile" role="status"></div>
-      <div id="welBox" hidden><label for="wel">Приветствие на первом экране</label><textarea id="wel" rows="5" maxlength="240"></textarea><p>Название и приветствие видны до пароля, поэтому без имён и подсказок.</p></div>
-    </section>
-    <section class="glass box" id="pws" hidden><h2>Пароли</h2>
-      <p id="pwP"></p>
-      <label for="pp">Для игроков</label><div class="pair"><input id="pp" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"><button class="btn ghost" type="button" data-gen="pp">Придумать</button></div>
-      <label for="hp">Для ведущего</label><div class="pair"><input id="hp" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"><button class="btn ghost" type="button" data-gen="hp">Придумать</button></div>
-    </section>
-    <button class="btn wide" id="go">Сохранить</button>
-    <div class="msg" id="mGo" role="status"></div>
+
+  <form id="form" class="editor" hidden>
+    <aside class="side">
+      <button class="btn" type="button" id="back"><svg><use href="#i-back"/></svg><span>К списку игр</span></button>
+      <h1 id="formT" tabindex="-1"></h1>
+      <nav id="nav" aria-label="Разделы">
+        <a href="#s-name"><svg><use href="#i-tag"/></svg>Название</a>
+        <a href="#s-form"><svg><use href="#i-text"/></svg>Анкета</a>
+        <a href="#s-art"><svg><use href="#i-pic"/></svg>Картинки</a>
+        <a href="#s-file"><svg><use href="#i-box"/></svg>Файл игры</a>
+        <a href="#pws"><svg><use href="#i-lock"/></svg>Пароли</a>
+      </nav>
+    </aside>
+    <div class="parts">
+      <section class="card" id="s-name"><h2>Название</h2>
+        <label for="ttl">Как называется игра</label><input id="ttl" autocomplete="off" maxlength="200" required>
+        <label for="gid">Имя для ссылки: латиница, цифры, дефис</label><input id="gid" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" required><p id="gidP">После сохранения его уже не поменять.</p>
+      </section>
+      <section class="card" id="s-form"><div class="top"><h2>Анкета</h2><button class="btn sm" type="button" id="ansCopy"><svg><use href="#i-copy"/></svg><span>Скопировать</span></button></div>
+        <p>Вставь ответы заказчика текстом. Их и фото видишь только ты.</p>
+        <label for="ans">Ответы</label><textarea id="ans" rows="10" maxlength="200000"></textarea>
+        <div class="phs" id="phs"></div>
+        <label for="ph">Добавить фото</label><input id="ph" type="file" accept="image/*" multiple><div class="msg" id="mPh" role="status"></div>
+      </section>
+      <section class="card" id="s-art"><div class="top"><h2>Картинки</h2><button class="btn sm" type="button" id="artAll"><svg><use href="#i-copy"/></svg><span>Скопировать все</span></button></div>
+        <p id="artP">Промпты для Magnific собираются из анкеты и файла игры. Исправь описание, и промпт обновится сам.</p>
+        <div id="artBox" hidden>
+          <div class="two"><div><label for="world">Мир</label><select id="world"></select></div>
+            <div><label for="extra">Уточнение к миру, лучше на английском</label><input id="extra" autocomplete="off" maxlength="300" placeholder="snowy winter kingdom"></div></div>
+          <details class="fold"><summary>Сделать описания точнее через Claude</summary>
+            <ol><li>Скопируй запрос. В нём анкета и описания, поэтому вставляй его только в свой чат с Claude.</li><li>Вставь ответ сюда. Описания станут подробнее и на английском.</li></ol>
+            <button class="btn sm" type="button" id="askCopy"><svg><use href="#i-copy"/></svg><span>Скопировать запрос</span></button>
+            <label for="reply">Ответ Claude</label><textarea id="reply" rows="4"></textarea>
+            <button class="btn sm" type="button" id="replyGo">Применить ответ</button><div class="msg" id="mReply" role="status"></div>
+          </details>
+          <div class="arts" id="arts"></div>
+          <div class="addp"><label for="who">Добавить персонажа</label><div><input id="who" autocomplete="off" maxlength="80" placeholder="Кто это"><button class="btn sm" type="button" id="whoGo"><svg><use href="#i-plus"/></svg>Добавить</button></div></div>
+        </div>
+      </section>
+      <section class="card" id="s-file"><h2>Файл игры</h2>
+        <p id="fileP"></p>
+        <input id="file" type="file" accept=".json,application/json" aria-label="Файл игры"><div class="msg" id="mFile" role="status"></div>
+        <div id="welBox" hidden><label for="wel">Приветствие на первом экране</label><textarea id="wel" rows="4" maxlength="240"></textarea><p>Название и приветствие видны до пароля, поэтому без имён и подсказок.</p></div>
+      </section>
+      <section class="card" id="pws" hidden><h2>Пароли</h2>
+        <p id="pwP"></p>
+        <div class="two">
+          <div><label for="pp">Для игроков</label><input id="pp" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"><button class="btn sm" type="button" data-gen="pp">Придумать</button></div>
+          <div><label for="hp">Для ведущего</label><input id="hp" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"><button class="btn sm" type="button" data-gen="hp">Придумать</button></div>
+        </div>
+        <div class="gate" id="gate" hidden><div><b id="gateT"></b><p id="gateP"></p></div><button class="btn sm" type="button" id="gateGo"></button></div>
+        <div class="msg" id="mGate" role="status"></div>
+      </section>
+      <div class="save"><div class="msg" id="mGo" role="status"></div><button class="btn dark" id="go">Сохранить</button></div>
+    </div>
   </form>
 </main>
 <script src="config.js"></script>

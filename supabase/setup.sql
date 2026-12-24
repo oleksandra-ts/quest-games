@@ -21,8 +21,30 @@ create table if not exists quest.games (
   ver bigint not null default 1,
   updated_at timestamptz not null default now()
 );
+-- Пароли для показа автору: зашифрованы ключом автора, самого ключа в базе нет
+alter table quest.games add column if not exists player_box bytea, add column if not exists host_box bytea;
+-- Закрытая игра не пускает никого, даже с верным паролем
+alter table quest.games add column if not exists closed boolean not null default false;
 create table if not exists quest.files (
   game text not null references quest.games(id) on delete cascade,
+  name text not null,
+  mime text not null,
+  data bytea not null,
+  primary key (game, name)
+);
+-- Анкеты и фото от заказчика: видит только автор
+create table if not exists quest.forms (
+  id text primary key check (id ~ '^[a-z0-9][a-z0-9-]{1,39}$'),   -- то же имя, что у игры
+  title text not null default '',
+  answers text not null default '',
+  updated_at timestamptz not null default now()
+);
+-- Правки автора к промптам для картинок
+alter table quest.forms add column if not exists art jsonb not null default '{}';
+-- Шаблоны промптов. Сами шаблоны в открытое хранилище не кладём, они есть только в личном тексте установки
+create table if not exists quest.kit (id int primary key default 1 check (id = 1), data jsonb not null);
+create table if not exists quest.photos (
+  game text not null references quest.forms(id) on delete cascade,
   name text not null,
   mime text not null,
   data bytea not null,
@@ -45,6 +67,9 @@ create index if not exists attempts_game on quest.attempts (kind, game, at);
 alter table quest.author enable row level security;
 alter table quest.games enable row level security;
 alter table quest.files enable row level security;
+alter table quest.forms enable row level security;
+alter table quest.photos enable row level security;
+alter table quest.kit enable row level security;
 alter table quest.sessions enable row level security;
 alter table quest.attempts enable row level security;
 revoke all on all tables in schema quest from public, anon, authenticated;
@@ -71,6 +96,20 @@ create or replace function quest.pw_ok(p text, h text) returns boolean
 language sql stable set search_path = '' as $$
   select extensions.crypt(encode(quest.digest(quest.norm(p)), 'hex'), h) = h
 $$;
+
+create or replace function quest.box(p text, p_key text) returns bytea
+language sql volatile set search_path = '' as $$
+  select extensions.pgp_sym_encrypt(p, btrim(p_key), 'cipher-algo=aes256')
+$$;
+
+-- Если ключ автора с тех пор заменили, прочитать пароль нельзя: вернётся null
+create or replace function quest.unbox(b bytea, p_key text) returns text
+language plpgsql stable set search_path = '' as $$
+begin
+  return extensions.pgp_sym_decrypt(b, btrim(p_key));
+exception when others then
+  return null;
+end $$;
 
 create or replace function quest.client_ip() returns text
 language plpgsql stable set search_path = '' as $$
@@ -165,6 +204,7 @@ begin
     insert into quest.attempts (kind, game, ip) values ('login', v_game, v_ip);
     return jsonb_build_object('ok', false, 'error', 'bad');
   end if;
+  if g.closed then return jsonb_build_object('ok', false, 'error', 'closed'); end if;
   delete from quest.sessions where expires_at < now();
   v_token := encode(extensions.gen_random_bytes(32), 'hex');
   insert into quest.sessions (token_hash, game, role) values (quest.digest(v_token), g.id, v_role);
@@ -175,7 +215,7 @@ end $$;
 create or replace function public.quest_hello(p_game text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('title', player->'title', 'text', player->'welcome')
-    from quest.games where id = left(lower(coalesce(p_game, '')), 40)
+    from quest.games where id = left(lower(coalesce(p_game, '')), 40) and not closed
 $$;
 
 create or replace function public.quest_load(p_token text) returns jsonb
@@ -283,8 +323,70 @@ create or replace function public.quest_author_list(p_key text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform quest.need_author(p_key);
-  return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'title', player->>'title', 'updated', updated_at)
-                 order by updated_at desc), '[]'::jsonb) from quest.games);
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'live', g.id is not null,
+      'title', coalesce(nullif(f.title, ''), g.player->>'title', id), 'answers', coalesce(f.answers, ''), 'welcome', g.player->>'welcome', 'art', coalesce(f.art, '{}'::jsonb), 'closed', coalesce(g.closed, false),
+      'photos', (select coalesce(jsonb_agg(p.name order by p.name), '[]'::jsonb) from quest.photos p where p.game = id),
+      'pp', quest.unbox(g.player_box, p_key), 'hp', quest.unbox(g.host_box, p_key),
+      'updated', greatest(f.updated_at, g.updated_at)) order by greatest(f.updated_at, g.updated_at) desc), '[]'::jsonb)
+    from quest.forms f full join quest.games g using (id));
+end $$;
+
+-- Черновик: рабочее название и ответы анкеты, у загруженной игры ещё и приветствие. Игра с тем же именем появляется, когда загружен её файл.
+drop function if exists public.quest_author_form(text, text, text, text), public.quest_author_form(text, text, text, text, text);
+create or replace function public.quest_author_form(p_key text, p_game text, p_title text, p_answers text, p_welcome text default null, p_art jsonb default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform quest.need_author(p_key);
+  if coalesce(p_game, '') !~ '^[a-z0-9][a-z0-9-]{1,39}$' then raise exception 'bad_game_id' using errcode = 'P0001'; end if;
+  if length(p_title) > 200 or length(p_answers) > 200000 or length(p_welcome) > 240 or length(p_art::text) > 200000 then raise exception 'too_long' using errcode = 'P0001'; end if;
+  insert into quest.forms (id, title, answers) values (p_game, btrim(coalesce(p_title, '')), coalesce(p_answers, ''))
+  on conflict (id) do update set title = excluded.title, answers = excluded.answers, updated_at = now();
+  if jsonb_typeof(p_art) = 'object' then update quest.forms set art = p_art where id = p_game; end if;
+  if p_welcome is not null then
+    update quest.games set player = player || jsonb_build_object('welcome', btrim(p_welcome)) where id = p_game;
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Закрыть игру: все устройства выходят, новый вход невозможен, пока автор не откроет её снова
+create or replace function public.quest_author_close(p_key text, p_game text, p_closed boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform quest.need_author(p_key);
+  update quest.games set closed = coalesce(p_closed, true) where id = p_game;
+  if coalesce(p_closed, true) then delete from quest.sessions where game = p_game; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Для промптов: шаблоны и то, что нужно знать из загруженной игры
+create or replace function public.quest_author_art(p_key text, p_game text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform quest.need_author(p_key);
+  return jsonb_build_object('kit', (select data from quest.kit), 'pack', (select jsonb_build_object(
+    'player', jsonb_build_object('heroes', player->'heroes'),
+    'host', jsonb_build_object('locs', host->'locs', 'foes', host->'foes', 'scenes', host->'scenes')) from quest.games where id = p_game));
+end $$;
+
+create or replace function public.quest_author_photo(p_key text, p_game text, p_name text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform quest.need_author(p_key);
+  return (select jsonb_build_object('mime', mime, 'data', encode(data, 'base64')) from quest.photos where game = p_game and name = p_name);
+end $$;
+
+-- Пустое содержимое удаляет фото
+create or replace function public.quest_author_photo_set(p_key text, p_game text, p_name text, p_data text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform quest.need_author(p_key);
+  if p_data is null then
+    delete from quest.photos where game = p_game and name = p_name;
+  else
+    insert into quest.photos (game, name, mime, data) values (p_game, left(p_name, 200), 'image/jpeg', decode(p_data, 'base64'))
+    on conflict (game, name) do update set data = excluded.data;
+  end if;
+  return jsonb_build_object('ok', true);
 end $$;
 
 -- Пустой пароль оставляет прежний, пустой набор (p_player, p_host) оставляет прежнее содержание
@@ -324,6 +426,8 @@ begin
   on conflict (id) do update set player_hash = excluded.player_hash, host_hash = excluded.host_hash,
     player = excluded.player, host = excluded.host, state = excluded.state,
     ver = quest.games.ver + 1, updated_at = now();
+  update quest.games set player_box = case when v_pp is null then player_box else quest.box(btrim(p_player_pw), p_key) end,
+    host_box = case when v_hp is null then host_box else quest.box(btrim(p_host_pw), p_key) end where id = p_game;
   -- смена пароля закрывает вход со всех устройств, где он был введён
   if not v_new and v_pp is not null then delete from quest.sessions where game = p_game and role = 'player'; end if;
   if not v_new and v_hp is not null then delete from quest.sessions where game = p_game and role = 'host'; end if;
@@ -344,8 +448,9 @@ create or replace function public.quest_author_delete(p_key text, p_game text) r
 language plpgsql security definer set search_path = '' as $$
 begin
   perform quest.need_author(p_key);
+  delete from quest.forms where id = p_game;
   delete from quest.games where id = p_game;
-  return jsonb_build_object('ok', found);
+  return jsonb_build_object('ok', true);
 end $$;
 
 -- ---------- права ----------

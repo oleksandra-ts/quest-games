@@ -7,7 +7,7 @@ const gameId = (new URLSearchParams(location.search).get('g') || '').toLowerCase
 const KEY = 'quest-token-' + gameId;
 const read = () => { try { return localStorage.getItem(KEY) } catch { return null } };
 const write = v => { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY) } catch {} };
-const MSG = {bad: 'Пароль не подошёл, попробуй ещё', wait: 'Слишком много попыток. Подожди 10 минут', net: 'Нет связи. Проверь интернет и попробуй ещё раз'};
+const MSG = {bad: 'Пароль не подошёл, попробуй ещё', closed: 'Эта игра сейчас закрыта. Спроси того, кто прислал ссылку', wait: 'Слишком много попыток. Подожди 10 минут', net: 'Нет связи. Проверь интернет и попробуй ещё раз'};
 const HELLO = {title: 'Приключение ждёт', text: 'Устраивайтесь поудобнее. Сейчас вы войдёте в сказку, где всё решают герои.'};
 let db, forHost = false;
 

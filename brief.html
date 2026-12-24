@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#e6e6ea">
+<title>Опросник для новой игры</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@300..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/setup.css?v=20261224-4">
+</head>
+<body>
+<main class="shell ask">
+  <header class="top"><b id="name"></b><div class="picks langs" id="langs" role="group" aria-label="Language"></div></header>
+  <div class="picks steps" id="steps" role="group"></div>
+  <section class="card"><h1 id="ttl" tabindex="-1"></h1><p id="sub"></p>
+    <div class="brief" id="brief"></div>
+    <div id="end"></div>
+    <div class="msg" id="msg" role="status"></div>
+    <div class="turn"><button class="btn" type="button" id="prev"></button><button class="btn dark" type="button" id="next"></button></div>
+  </section>
+</main>
+<script src="config.js"></script>
+<script type="module" src="js/brief-page.js?v=20261224-4"></script>
+</body>
+</html>

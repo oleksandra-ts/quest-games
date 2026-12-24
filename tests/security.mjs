@@ -75,6 +75,29 @@ await test('анкету и фото видит только автор, чер�
   await ok('quest_author_form', {p_key, p_game: 'one', p_title: 'Имя', p_answers: 'АНКЕТА', p_welcome: ' Привет '}); assert.deepEqual(await ok('quest_hello', {p_game: 'one'}), {title: 'Игра ONE', text: 'Привет'});
   assert.equal(await ok('quest_hello', {p_game: 'draft'}), null); assert.equal((await login('draft', '')).ok, false);
   await ok('quest_author_delete', {p_key, p_game: 'draft'}); assert.equal((await ok('quest_author_list', {p_key})).length, 2); assert.equal((await pool.query("select count(*)::int n from quest.photos where game='draft'")).rows[0].n, 0) });
+await test('по ссылке на анкету можно только отправить ответы, один раз и в свою игру', async () => {
+  for (const p_game of ['fa', 'fb']) await ok('quest_author_form', {p_key, p_game, p_title: 'СЕКРЕТНОЕ-ИМЯ', p_answers: 'АНКЕТА', p_brief: {old: p_game}});
+  const l1 = (await ok('quest_author_link', {p_key, p_game: 'fa', p_on: true})).link; await ok('quest_author_link', {p_key, p_game: 'fb', p_on: true}); assert.match(l1, /^[0-9a-f]{40}$/);
+  const mine = async id => (await ok('quest_author_list', {p_key})).find(g => g.id === id), jpg = Buffer.from([255, 216, 255, 224, 1]).toString('base64');
+  assert.ok(!(await pool.query('select f::text t from quest.forms f')).rows.some(r => r.t.includes(l1))); assert.equal((await mine('fa')).link, l1);
+  assert.deepEqual(await ok('quest_brief_open', {p_link: l1}), {ok: true});
+  for (const p_link of ['', null, 'x', l1.slice(1), P1, "' or 1=1 --"]) { await no('quest_brief_open', {p_link}, /no_link/); await no('quest_brief_send', {p_link, p_brief: {}}, /no_link/); await no('quest_brief_photo', {p_link, p_name: 'a', p_data: jpg}, /no_link/) }
+  await no('quest_brief_photo', {p_link: l1, p_name: 'a', p_data: Buffer.from('<svg onload=1>').toString('base64')}, /bad_file/); await no('quest_brief_photo', {p_link: l1, p_name: 'a', p_data: 'A'.repeat(3000004)}, /too_long/);
+  for (let i = 0; i < 40; i++) await ok('quest_brief_photo', {p_link: l1, p_name: 'p' + i, p_data: jpg}); await no('quest_brief_photo', {p_link: l1, p_name: 'лишнее', p_data: jpg}, /too_many/);
+  await no('quest_brief_send', {p_link: l1, p_brief: [1]}, /bad_brief/); await no('quest_brief_send', {p_link: l1, p_brief: {a: 'x'.repeat(200001)}}, /too_long/);
+  await ok('quest_brief_send', {p_link: l1, p_brief: {new: 1}}); await no('quest_brief_send', {p_link: l1, p_brief: {evil: 1}}, /already_sent/); await no('quest_brief_photo', {p_link: l1, p_name: 'p1', p_data: jpg}, /already_sent/);
+  const a = await mine('fa'); assert.deepEqual([a.brief, a.title, (await mine('fb')).brief], [{new: 1}, 'СЕКРЕТНОЕ-ИМЯ', {old: 'fb'}]);
+  const form = p_sent => ({p_key, p_game: 'fa', p_title: 'a', p_answers: 'b', p_brief: {mine: 1}, p_sent}); await no('quest_author_form', form(null), /brief_changed/); await ok('quest_author_form', form(a.sent));
+  await ok('quest_author_link', {p_key, p_game: 'fa', p_on: false}); await no('quest_brief_open', {p_link: l1}, /no_link/);
+  for (const k of ['', null, l1, P1]) { await no('quest_author_link', {p_key: k, p_game: 'fa', p_on: true}, /bad_author_key/); await no('quest_author_open', {p_key: k, p_game: 'one', p_role: 'host'}, /bad_author_key/) }
+  for (const p_game of ['fa', 'fb']) await ok('quest_author_delete', {p_key, p_game}) });
+await test('проверка игры идёт в отдельной копии и не меняет настоящую', async () => {
+  const before = (await pool.query("select state, ver from quest.games where id = 'one'")).rows, h = await ok('quest_author_open', {p_key, p_game: 'one', p_role: 'host'}), p = await ok('quest_author_open', {p_key, p_game: 'one', p_role: 'player'});
+  assert.equal(h.id, p.id); await ok('quest_host_set', {p_token: h.token, p_patch: {loc: {at: 2, max: 2}, h: {x: {fl: 0}}}}); assert.equal((await ok('quest_state', {p_token: p.token, p_ver: 0})).state.at, 2);
+  assert.ok(!('host' in await ok('quest_load', {p_token: p.token}))); await no('quest_host_set', {p_token: p.token, p_patch: {}}, /host_only/); assert.ok(await ok('quest_file', {p_token: p.token, p_name: 'one-pic'}));
+  assert.deepEqual((await pool.query("select state, ver from quest.games where id = 'one'")).rows, before); assert.ok(!(await ok('quest_author_list', {p_key})).some(g => g.id === h.id)); assert.equal((await login(h.id, 'барсук-на-луне-22')).ok, false);
+  await no('quest_author_open', {p_key, p_game: h.id, p_role: 'host'}, /need_pack/); await no('quest_author_open', {p_key, p_game: 'one', p_role: 'evil'}, /bad_role/);
+  await pool.query('delete from quest.sessions where game = $1', [h.id]); const again = await ok('quest_author_open', {p_key, p_game: 'one', p_role: 'player'}); assert.notEqual(again.id, h.id); assert.equal((await ok('quest_state', {p_token: again.token, p_ver: 0})).state.at, 0); assert.equal((await pool.query('select count(*)::int n from quest.games where test_of is not null')).rows[0].n, 1) });
 await test('короткие и одинаковые пароли не принимаются', async () => {
   await no('quest_author_save', {p_key, p_game: 'tri', p_player_pw: 'кот', p_host_pw: 'барсук-на-луне', ...pack('T')}, /short_password/);
   await no('quest_author_save', {p_key, p_game: 'tri', p_player_pw: 'барсук на луне', p_host_pw: 'Барсук-на-луне', ...pack('T')}, /same_password/);

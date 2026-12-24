@@ -25,6 +25,8 @@ create table if not exists quest.games (
 alter table quest.games add column if not exists player_box bytea, add column if not exists host_box bytea;
 -- Закрытая игра не пускает никого, даже с верным паролем
 alter table quest.games add column if not exists closed boolean not null default false;
+-- Копия для проверки: автор открывает её вместо настоящей игры, поэтому ход настоящей не меняется
+alter table quest.games add column if not exists test_of text references quest.games(id) on delete cascade;
 create table if not exists quest.files (
   game text not null references quest.games(id) on delete cascade,
   name text not null,
@@ -41,6 +43,9 @@ create table if not exists quest.forms (
 );
 -- Правки автора к промптам для картинок
 alter table quest.forms add column if not exists art jsonb not null default '{}';
+-- Анкета по полям вместе с контактами клиента. Личная ссылка на неё: отпечаток, сама ссылка под ключом автора, время ответа
+alter table quest.forms add column if not exists brief jsonb, add column if not exists link_hash bytea, add column if not exists link_box bytea, add column if not exists sent_at timestamptz;
+create unique index if not exists forms_link on quest.forms (link_hash);
 -- Шаблоны промптов. Сами шаблоны в открытое хранилище не кладём, они есть только в личном тексте установки
 create table if not exists quest.kit (id int primary key default 1 check (id = 1), data jsonb not null);
 create table if not exists quest.photos (
@@ -325,23 +330,30 @@ begin
   perform quest.need_author(p_key);
   return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'live', g.id is not null,
       'title', coalesce(nullif(f.title, ''), g.player->>'title', id), 'answers', coalesce(f.answers, ''), 'welcome', g.player->>'welcome', 'art', coalesce(f.art, '{}'::jsonb), 'closed', coalesce(g.closed, false),
+      'brief', f.brief, 'link', quest.unbox(f.link_box, p_key), 'sent', f.sent_at,
       'photos', (select coalesce(jsonb_agg(p.name order by p.name), '[]'::jsonb) from quest.photos p where p.game = id),
       'pp', quest.unbox(g.player_box, p_key), 'hp', quest.unbox(g.host_box, p_key),
       'updated', greatest(f.updated_at, g.updated_at)) order by greatest(f.updated_at, g.updated_at) desc), '[]'::jsonb)
-    from quest.forms f full join quest.games g using (id));
+    from quest.forms f full join (select * from quest.games where test_of is null) g using (id));
 end $$;
 
 -- Черновик: рабочее название и ответы анкеты, у загруженной игры ещё и приветствие. Игра с тем же именем появляется, когда загружен её файл.
-drop function if exists public.quest_author_form(text, text, text, text), public.quest_author_form(text, text, text, text, text);
-create or replace function public.quest_author_form(p_key text, p_game text, p_title text, p_answers text, p_welcome text default null, p_art jsonb default null) returns jsonb
+drop function if exists public.quest_author_form(text, text, text, text), public.quest_author_form(text, text, text, text, text), public.quest_author_form(text, text, text, text, text, jsonb);
+create or replace function public.quest_author_form(p_key text, p_game text, p_title text, p_answers text, p_welcome text default null, p_art jsonb default null,
+  p_brief jsonb default null, p_sent timestamptz default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   perform quest.need_author(p_key);
   if coalesce(p_game, '') !~ '^[a-z0-9][a-z0-9-]{1,39}$' then raise exception 'bad_game_id' using errcode = 'P0001'; end if;
-  if length(p_title) > 200 or length(p_answers) > 200000 or length(p_welcome) > 240 or length(p_art::text) > 200000 then raise exception 'too_long' using errcode = 'P0001'; end if;
+  if length(p_title) > 200 or length(p_answers) > 200000 or length(p_welcome) > 240 or length(p_art::text) > 200000 or length(p_brief::text) > 400000 then raise exception 'too_long' using errcode = 'P0001'; end if;
+  -- пока анкета была открыта у автора, клиент мог прислать ответы: не затираем их
+  if jsonb_typeof(p_brief) = 'object' and exists (select 1 from quest.forms where id = p_game and sent_at is not null and sent_at is distinct from p_sent for update) then
+    raise exception 'brief_changed' using errcode = 'P0001';
+  end if;
   insert into quest.forms (id, title, answers) values (p_game, btrim(coalesce(p_title, '')), coalesce(p_answers, ''))
   on conflict (id) do update set title = excluded.title, answers = excluded.answers, updated_at = now();
   if jsonb_typeof(p_art) = 'object' then update quest.forms set art = p_art where id = p_game; end if;
+  if jsonb_typeof(p_brief) = 'object' then update quest.forms set brief = p_brief where id = p_game; end if;
   if p_welcome is not null then
     update quest.games set player = player || jsonb_build_object('welcome', btrim(p_welcome)) where id = p_game;
   end if;
@@ -358,13 +370,54 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- Личная ссылка на анкету: первая выдача, повторное открытие после ответа или закрытие
+create or replace function public.quest_author_link(p_key text, p_game text, p_on boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare f quest.forms; v_link text;
+begin
+  perform quest.need_author(p_key);
+  select * into f from quest.forms where id = p_game for update;
+  if f.id is null then raise exception 'bad_game_id' using errcode = 'P0001'; end if;
+  if not coalesce(p_on, false) then
+    update quest.forms set link_hash = null, link_box = null where id = p_game;
+    return jsonb_build_object('link', null);
+  end if;
+  v_link := coalesce(quest.unbox(f.link_box, p_key), encode(extensions.gen_random_bytes(20), 'hex'));
+  update quest.forms set link_hash = quest.digest(v_link), link_box = quest.box(v_link, p_key), sent_at = null where id = p_game;
+  return jsonb_build_object('link', v_link);
+end $$;
+
+-- Проверка игры автором: отдельная копия с начала, вход на 12 часов. Настоящая игра и её ход не трогаются
+create or replace function public.quest_author_open(p_key text, p_game text, p_role text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare g quest.games; v_id text; v_token text := encode(extensions.gen_random_bytes(32), 'hex'); v_no text;
+begin
+  perform quest.need_author(p_key);
+  if coalesce(p_role, '') not in ('player', 'host') then raise exception 'bad_role' using errcode = 'P0001'; end if;
+  select * into g from quest.games where id = p_game and test_of is null for update;
+  if g.id is null then raise exception 'need_pack' using errcode = 'P0001'; end if;
+  delete from quest.sessions where expires_at < now();
+  delete from quest.games t where t.test_of is not null and (not exists (select 1 from quest.sessions s where s.game = t.id)
+    or t.test_of = g.id and t.updated_at <> g.updated_at);
+  select id into v_id from quest.games where test_of = g.id limit 1;
+  if v_id is null then
+    v_id := 'test-' || encode(extensions.gen_random_bytes(12), 'hex');
+    v_no := quest.pw_hash(encode(extensions.gen_random_bytes(32), 'hex'));
+    insert into quest.games (id, player_hash, host_hash, player, host, state, updated_at, test_of)
+      values (v_id, v_no, v_no, g.player || jsonb_build_object('title', coalesce(g.player->>'title', '') || ' (проверка)'), g.host, quest.fresh_state(g.player), g.updated_at, g.id);
+    insert into quest.files (game, name, mime, data) select v_id, name, mime, data from quest.files where game = g.id;
+  end if;
+  insert into quest.sessions (token_hash, game, role, expires_at) values (quest.digest(v_token), v_id, p_role, now() + interval '12 hours');
+  return jsonb_build_object('id', v_id, 'token', v_token);
+end $$;
+
 -- Для промптов: шаблоны и то, что нужно знать из загруженной игры
 create or replace function public.quest_author_art(p_key text, p_game text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform quest.need_author(p_key);
   return jsonb_build_object('kit', (select data from quest.kit), 'pack', (select jsonb_build_object(
-    'player', jsonb_build_object('heroes', player->'heroes'),
+    'player', jsonb_build_object('title', player->'title', 'heroes', player->'heroes'),
     'host', jsonb_build_object('locs', host->'locs', 'foes', host->'foes', 'scenes', host->'scenes')) from quest.games where id = p_game));
 end $$;
 
@@ -450,6 +503,49 @@ begin
   perform quest.need_author(p_key);
   delete from quest.forms where id = p_game;
   delete from quest.games where id = p_game;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------- анкета клиента ----------
+-- По личной ссылке можно только отправить ответы и фото, прочитать ничего нельзя. После отправки ссылка закрывается.
+
+create or replace function quest.brief_form(p_link text) returns quest.forms
+language plpgsql set search_path = '' as $$
+declare f quest.forms;
+begin
+  select * into f from quest.forms where link_hash = quest.digest(p_link) for update;
+  if f.id is null then raise exception 'no_link' using errcode = 'P0001'; end if;
+  if f.sent_at is not null then raise exception 'already_sent' using errcode = 'P0001'; end if;
+  return f;
+end $$;
+
+create or replace function public.quest_brief_open(p_link text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare f quest.forms := quest.brief_form(p_link);
+begin
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.quest_brief_photo(p_link text, p_name text, p_data text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare f quest.forms := quest.brief_form(p_link); v bytea; v_name text := left(coalesce(p_name, ''), 200);
+begin
+  if length(p_data) > 3000000 or v_name = '' then raise exception 'too_long' using errcode = 'P0001'; end if;
+  v := decode(p_data, 'base64');
+  if v is null or substring(v from 1 for 3) <> '\xffd8ff'::bytea then raise exception 'bad_file' using errcode = 'P0001'; end if;
+  if (select count(*) from quest.photos where game = f.id and name <> v_name) >= 40 then raise exception 'too_many' using errcode = 'P0001'; end if;
+  insert into quest.photos (game, name, mime, data) values (f.id, v_name, 'image/jpeg', v)
+  on conflict (game, name) do update set data = excluded.data;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.quest_brief_send(p_link text, p_brief jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare f quest.forms := quest.brief_form(p_link);
+begin
+  if jsonb_typeof(p_brief) is distinct from 'object' then raise exception 'bad_brief' using errcode = 'P0001'; end if;
+  if length(p_brief::text) > 200000 then raise exception 'too_long' using errcode = 'P0001'; end if;
+  update quest.forms set brief = p_brief, sent_at = now(), updated_at = now() where id = f.id;
   return jsonb_build_object('ok', true);
 end $$;
 

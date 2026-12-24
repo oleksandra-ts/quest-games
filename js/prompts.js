@@ -1,29 +1,6 @@
 /* Промпты для картинок: кого рисовать, берём из анкеты и файла игры, шаблоны приходят из базы под ключом автора */
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const clean = s => String(s ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
-const title = s => s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
-
-/* Текст анкеты: заголовки разделов заглавными, дальше строки «вопрос: ответ» */
-export function readAnswers(text) {
-  const secs = []; let s;
-  for (const l of String(text || '').replace(/\r|\u00a0/g, m => m === '\r' ? '' : ' ').split('\n').map(x => x.trim())) {
-    if (!l || l === 'ОПРОСНИК ДЛЯ НОВОЙ ИГРЫ') continue;
-    if (l === l.toUpperCase() && /\p{L}/u.test(l) && (l.startsWith('ГЕРОЙ: ') || !/[:?]/.test(l))) secs.push(s = {t: l, rows: []}); else s?.rows.push(l);
-  }
-  const find = t => secs.find(x => x.t === t), at = secs.findIndex(x => x.t === 'МИР');
-  if (at < 0) return null;
-  const val = (sec, q) => { const r = sec?.rows.find(r => r.startsWith(q) && /^[:\s]/.test(r.slice(q.length) || ' ')); return r ? r.slice(q.length).replace(/^:?\s*/, '') : '' };
-  const heroes = secs.filter(x => x.t.startsWith('ГЕРОЙ: ')), end = secs.findIndex((x, i) => i > at && (x.t.startsWith('ГЕРОЙ: ') || x.t === 'КАК ИГРАЕМ' || x.t === 'ИСТОРИЯ')), story = find('ИСТОРИЯ');
-  return {
-    worlds: val(find('МИР'), 'Мир').split(' + ').filter(Boolean), own: val(find('МИР'), 'Свой вариант мира'), mood: val(find('МИР'), 'Какое настроение у игры?'), taboo: val(find('МИР'), 'Чего в игре быть не должно?'),
-    goal: val(story, 'О чём будет история?'), villain: val(story, 'Кто мешает героям?'), npc: val(story, 'Кого ещё встретить в игре?'),
-    players: secs.slice(at + 1, end < 0 ? undefined : end).map((p, i) => {
-      const h = heroes[i], name = val(h, 'Играет') || title(p.t);
-      return {name, age: parseInt(val(p, 'Возраст')) || 0, kind: val(p, 'Герой в игре'), look: val(p, 'Что обязательно сохранить или добавить во внешности?'), like: val(p, 'Насколько герой похож на человека?'),
-        hero: h ? title(h.t.slice(7)) : name, role: val(h, 'Кем будет в игре'), item: val(h, 'Предмет или спутник'), traits: val(h, 'Характер')};
-    })
-  };
-}
 
 const who = p => {
   if (p.kind === 'Не человек') return 'a friendly non-human creature character';
@@ -44,9 +21,9 @@ function english(text, dict, used, need) {
   }).join('; ')).join('\n');
 }
 
-/* own — правки автора: {world, extra, desc: {ключ: текст}, en: {по-русски: перевод}, photo: {ключ: да/нет}, add: [{key, title}], hide: [ключ]} */
-export function build(kit, own, answers, pack) {
-  const A = readAnswers(answers), desc = own.desc || {}, ready = kit.ready?.[pack?.player?.title] || {}, dict = own.en || {}, en = {}, items = [];
+/* A — ответы анкеты (forArt из brief.js), own — правки автора: {world, extra, desc: {ключ: текст}, en: {по-русски: перевод}, photo: {ключ: да/нет}, add: [{key, title}], hide: [ключ]} */
+export function build(kit, own, A, pack) {
+  const desc = own.desc || {}, ready = kit.ready?.[pack?.player?.title] || {}, dict = own.en || {}, en = {}, items = [];
   const byName = n => kit.worlds.find(w => w.name === n), picked = (A?.worlds || []).map(byName).filter(Boolean);
   const base = kit.worlds.find(w => w.id === own.world) || picked[0] || kit.worlds[0], extra = own.extra ?? (own.world ? '' : ready.extra ? ready.extra : picked[1] ? 'blended with ' + picked[1].world : A?.own || '');
   const extraNeed = new Set(), extraEn = english(extra, dict, en, extraNeed);

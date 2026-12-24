@@ -41,7 +41,7 @@ select{appearance:none;width:100%;min-height:50px;padding:12px 44px 12px 16px;bo
 /* шапка списка */
 .bar{display:flex;align-items:center;gap:10px;margin-bottom:24px}
 .brand{display:flex;align-items:center;gap:12px;margin-right:auto;font-size:28px;font-weight:300;letter-spacing:-.03em;white-space:nowrap;min-width:max-content}.bar .btn{flex:none}
-.find{position:relative;flex:0 1 260px;margin:0}.find svg{position:absolute;left:16px;top:14px;color:var(--mute)}
+.find{position:relative;margin:0}.find svg{position:absolute;left:16px;top:14px;color:var(--mute)}
 .find input:not([type=file]){min-height:48px;padding:10px 16px 10px 44px;border-radius:999px;background:#ffffffa8}.find input::placeholder{color:var(--mute)}
 
 /* сводка и отбор */
@@ -62,7 +62,7 @@ select{appearance:none;width:100%;min-height:50px;padding:12px 44px 12px 16px;bo
 .row dt{color:var(--mute);font-size:13.5px}.row dd{grid-column:1;overflow-wrap:anywhere;font-weight:500;user-select:all}.row dd.none{color:var(--wait);font-size:15px;user-select:auto}.row dd.dots{color:var(--mute);letter-spacing:.18em;user-select:none}
 .row .acts{grid-column:2;grid-row:1/3}.card .row .btn:not(.dark){background:#fff}
 .row a:not(.btn){color:inherit;text-underline-offset:3px;text-decoration-color:#a9a9b3}
-.acts{display:flex;flex-wrap:wrap;gap:8px}.game>.acts .dark{margin-right:auto}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.game>.acts .dark{flex:1 0 100%}.game>.acts .ico,.game>.acts .bad{margin-left:auto}.rows+.rows{margin-top:-10px}
 .empty{grid-column:1/-1;padding:56px 24px;text-align:center;color:var(--mute);border-radius:28px;background:#ffffff80}
 
 /* одна игра */
@@ -72,6 +72,25 @@ nav{display:grid;gap:4px}nav a{display:flex;align-items:center;gap:12px;min-heig
 nav a[aria-current]{background:#fff;color:var(--ink);font-weight:500;box-shadow:var(--sh)}
 .parts{display:grid;gap:14px}.parts .card{scroll-margin-top:20px}.parts h2{font-size:25px;margin-bottom:6px}.parts .top{align-items:center}.parts label+input+p,#welBox p{margin-top:8px;font-size:14px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}.two .btn{margin-top:8px}#mFile,#mPh{margin-top:8px}
+/* анкета: общая для клиента и автора */
+.picks{display:flex;flex-wrap:wrap;gap:8px}.pick{min-height:44px;padding:9px 17px;border:1px solid var(--line);border-radius:22px;background:#fff;text-align:left;line-height:1.3;font-size:15px;transition:background .15s}
+.pick:hover{background:var(--soft)}.pick[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}.pick.add{border-style:dashed;border-color:#b4b4be}
+.langs{flex:none;flex-wrap:nowrap;gap:4px;padding:4px;border-radius:999px;background:var(--soft)}.langs .pick{padding:0 14px;border-color:transparent;background:none}.langs .pick[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px #1a1a2e24}
+.steps{margin:22px 0 4px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.grp{display:grid;gap:24px;padding:24px 0;grid-template-columns:minmax(0,1fr)}.grp+.grp{border-top:1px solid var(--line)}.grp>.btn{justify-self:start}.brief>.who{padding-top:20px}
+.q label,.q .lab{margin:0 0 8px;font-size:16px;font-weight:500;color:var(--ink)}.q .lab small{color:var(--mute);font-weight:400;font-size:14px}.q .hint{margin:-4px 0 10px;font-size:14.5px}.hint.fa{color:var(--bad)!important;font-weight:500}.q .picks+input{margin-top:10px!important}
+.q .two .q label,#cli label{font-size:14px;font-weight:400;color:var(--mute);margin-bottom:6px}#cli{margin-top:18px}#cli .full{grid-column:1/-1}
+[aria-invalid]{border-color:var(--bad)!important;background:var(--badb)!important}
+.card h3{margin:22px 0 4px;font-size:19px;font-weight:500}.grp h3{margin:0}.phs figcaption{position:absolute;inset:auto 0 0;padding:16px 10px 7px;font-size:12.5px;line-height:1.25;color:#fff;background:linear-gradient(transparent,#000000b0);overflow-wrap:anywhere;pointer-events:none}
+.gate .acts{flex:none}#lnk p{max-width:52ch}#mLnk{margin-top:10px}.foot{margin-top:16px}
+/* страница клиента */
+.ask{max-width:860px}.ask>.top{align-items:center;margin-bottom:18px}.ask>.top b{font-weight:500}.ask .langs{background:#ffffffa8}.ask>.steps{margin:0 0 14px;padding:0;border:0}.ask>.steps .pick:not([aria-pressed=true]){background:#ffffffa8;border-color:transparent}
+.ask h1{font-size:clamp(28px,5vw,38px);font-weight:300;margin-bottom:8px}.ask .photo{display:flex;align-items:center;gap:12px;min-height:44px;margin:-10px 0;color:var(--ink);font-size:15px;cursor:pointer}.ask .photo input{width:22px;height:22px;min-height:0;flex:none;margin:0;accent-color:var(--ink)}
+.turn{display:flex;gap:10px;margin-top:20px}.turn .dark{margin-left:auto;min-width:170px}
+/* клиент и проверка в карточке игры */
+.tools{display:flex;gap:10px;margin-bottom:14px}.tools .find{flex:1}.tools select{flex:0 1 280px;min-height:48px;border-radius:999px;background-color:#ffffffa8;padding-left:20px}
+.ways{display:flex;flex-wrap:wrap;gap:2px 16px;font-weight:400;font-size:15px}.ways>*{min-height:32px;display:inline-flex;align-items:center}.row dd.sub{font-weight:400;font-size:15px;user-select:auto}.try .acts{flex-wrap:nowrap}
+
 /* картинки */
 .tr{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:12px 12px 12px 18px;border-radius:20px;background:var(--soft)}.tr p{margin:0;color:var(--ink)}.tr .btn{flex:none}
 .fold{margin-top:16px;border-radius:20px;background:var(--soft)}.fold summary{padding:14px 18px;font-weight:500;cursor:pointer;border-radius:20px}.fold[open]{padding-bottom:18px}.fold>:not(summary){margin-left:18px;margin-right:18px}
@@ -95,9 +114,10 @@ nav a[aria-current]{background:#fff;color:var(--ink);font-weight:500;box-shadow:
 }
 @media(max-width:560px){
  .shell{padding-left:14px;padding-right:14px}.card{padding:20px;border-radius:26px}.login{padding:26px 22px}
- .bar{flex-wrap:wrap}.brand{flex:1 1 calc(100% - 60px)}#eye{order:2}#new{order:3}.game .top{flex-direction:column}.find{order:4;flex:1 0 100%}.gate{flex-wrap:wrap}.bar .btn.round{flex:none;order:1}.bar .btn:not(.round){flex:1 1 auto;padding:0 10px;font-size:15px;gap:6px}
+ .bar{flex-wrap:wrap}.brand{flex:1 1 calc(100% - 60px)}#eye{order:2}#new{order:3}.game .top{flex-direction:column}.gate{flex-wrap:wrap}.bar .btn.round{flex:none;order:1}.bar .btn:not(.round){flex:1 1 auto;padding:0 10px;font-size:15px;gap:6px}
+ .tools{flex-direction:column;gap:8px}.tools select{flex:none}.try{grid-template-columns:minmax(0,1fr);row-gap:8px}.try .acts{grid-column:1;grid-row:auto}.try .acts .btn{flex:1}.langs .pick{padding:0 11px}#s-form>.top{flex-wrap:wrap}.turn .btn{flex:1;min-width:0}.gate .acts{flex:1 0 100%}
  .stats{gap:8px}.stat{grid-template-columns:1fr;padding:14px;gap:8px;border-radius:24px;font-size:14px;line-height:1.25;align-content:start}.stat i{width:34px;height:34px}.stat b{grid-column:1;font-size:28px;order:1}
- .game h2{font-size:22px}.row{padding-left:16px}.two{grid-template-columns:1fr;gap:0}.game>.acts .dark{flex:1 0 100%}.game>.acts .btn:not(.dark):not(.ico){flex:1}
+ .game h2{font-size:22px}.row{padding-left:16px}.two{grid-template-columns:1fr;gap:0}.game>.acts .btn:not(.dark):not(.ico){flex:1;padding:0 12px}.brief .two,#cli{gap:16px}
  nav{margin:0 -14px;padding-left:14px;padding-right:14px}.save .btn{min-width:0}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

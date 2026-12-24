@@ -25,6 +25,8 @@ for (const g of ['one', 'two']) await ok('quest_author_file', {p_key, p_game: g,
 const login = (p_game, p_password) => ok('quest_login', {p_game, p_password});
 const P1 = (await login('one', 'ежик-под-сосной-11')).token, H1 = (await login('one', 'барсук на луне 22')).token, H2 = (await login('two', 'жираф-в-лифте-44')).token;
 
+await test('до пароля видны только название и приветствие', async () => {
+  assert.deepEqual(await ok('quest_hello', {p_game: 'one'}), {title: 'Игра ONE', text: null}); assert.equal(await ok('quest_hello', {p_game: 'нет'}), null) });
 await test('роль определяется паролем, регистр и «ё» не важны', async () => {
   assert.equal((await login('one', ' ЁЖИК Под сосной-11')).role, 'player'); assert.equal((await login('one', 'Барсук на луне 22')).role, 'host') });
 await test('пароль одной игры не подходит к другой', async () => {

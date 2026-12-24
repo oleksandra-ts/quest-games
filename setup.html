@@ -29,9 +29,10 @@
       <p>Чтобы только сменить пароли, файл не выбирай.</p>
       <input id="file" type="file" accept=".json,application/json" aria-label="Файл игры"><div class="msg" id="mFile" role="status"></div>
       <label for="gid">Имя для ссылки: латиница, цифры, дефис</label><input id="gid" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40">
+      <label for="wel">Приветствие на первом экране</label><textarea id="wel" rows="3" maxlength="240"></textarea><p>Название и приветствие видны до пароля, поэтому без имён и подсказок.</p>
     </section>
     <section class="glass box"><h2>3. Пароли</h2>
-      <p>Не короче 8 знаков. Регистр, пробелы и «ё» не важны. Если игра уже загружена, пустое поле оставит прежний пароль.</p>
+      <p>На английском, не короче 8 знаков. Большие и маленькие буквы не различаются. Если игра уже загружена, пустое поле оставит прежний пароль.</p>
       <label for="pp">Для игроков</label><div class="pair"><input id="pp" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"><button class="btn ghost" type="button" data-gen="pp">Придумать</button></div>
       <label for="hp">Для ведущего</label><div class="pair"><input id="hp" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"><button class="btn ghost" type="button" data-gen="hp">Придумать</button></div>
     </section>

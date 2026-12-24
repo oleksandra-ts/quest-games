@@ -8,6 +8,7 @@ const KEY = 'quest-token-' + gameId;
 const read = () => { try { return localStorage.getItem(KEY) } catch { return null } };
 const write = v => { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY) } catch {} };
 const MSG = {bad: 'Пароль не подошёл, попробуй ещё', wait: 'Слишком много попыток. Подожди 10 минут', net: 'Нет связи. Проверь интернет и попробуй ещё раз'};
+const HELLO = {title: 'Приключение ждёт', text: 'Устраивайтесь поудобнее. Сейчас вы войдёте в сказку, где всё решают герои.'};
 let db, forHost = false;
 
 function note(title, text) { $('lTtl').textContent = title; $('lTxt').textContent = text; $('login').hidden = false }
@@ -15,15 +16,25 @@ function closed(title, text) { note(title, text); for (const id of ['lPw', 'lGo'
 function ask(host) {
   forHost = host;
   host ? note('Пульт ведущего', 'Введи пароль ведущего') : note('Вход в игру', 'Введи пароль от своей игры');
-  $('login').classList.toggle('over', host); $('lBack').hidden = !host; $('lMsg').textContent = ''; $('lPw').value = ''; $('lPw').focus();
+  if (!host) { $('hello').classList.add('bg'); $('hello').hidden = false }
+  $('login').classList.toggle('over', host); $('lBack').hidden = false; $('lMsg').textContent = ''; $('lPw').value = ''; $('lPw').focus();
 }
 const say = (text, bad) => { $('lMsg').textContent = text; $('lMsg').className = 'msg' + (bad ? ' fa' : '') };
 
-$('lBack').addEventListener('click', () => { $('login').hidden = true });
+$('lBack').addEventListener('click', () => { $('login').hidden = true; $('hello').classList.remove('bg') });
+$('wGo').addEventListener('click', () => ask(false));
+/* первый экран: название и приветствие видны до пароля */
+async function hello() {
+  let h = null;
+  try { h = await db.rpc('quest_hello', {p_game: gameId}, 5000) } catch {}
+  $('wTtl').textContent = h?.title || HELLO.title; $('wTxt').textContent = h?.text || HELLO.text;
+  $('login').hidden = true; $('hello').classList.remove('bg'); $('hello').hidden = false;
+}
 $('lForm').addEventListener('submit', async e => {
   e.preventDefault();
   const p_password = $('lPw').value;
   if (!p_password.trim() || $('lGo').disabled) return;
+  if (/[а-яёіїєґ]/i.test(p_password)) { say('Пароль на английском. Переключи клавиатуру', true); return }
   $('lGo').disabled = true; say('Проверяю…');
   try {
     const r = await db.rpc('quest_login', {p_game: gameId, p_password}, 15000);
@@ -46,7 +57,7 @@ async function play(token) {
   const pack = await api.load();
   const names = [...new Set([pack.player.map, ...pack.player.heroes.map(h => h.art)])];
   const files = Object.fromEntries(await Promise.all(names.map(async n => [n, await api.file(n)])));
-  $('login').hidden = true;
+  $('login').hidden = $('hello').hidden = true;
   startGame({pack, files, gameId, api, askHost: () => ask(true), onLogout: () => { write(null); location.reload() }});
 }
 
@@ -56,11 +67,11 @@ async function play(token) {
   }
   if (!gameId) { closed('Нужна ссылка на игру', 'Открой игру по личной ссылке, которую тебе прислали.'); return }
   const token = read();
-  if (!token) { ask(false); return }
-  note('Вход в игру', ''); $('lPw').hidden = $('lGo').hidden = true;
+  if (!token) { await hello(); return }
+  note('Вход в игру', ''); $('lPw').hidden = $('lGo').hidden = $('lBack').hidden = true;
   for (let wait = 1500; ; wait = Math.min(wait * 1.5, 8000)) {
     try { await play(token); $('lPw').hidden = $('lGo').hidden = false; return } catch (e) {
-      if (e.code !== 'net') { if (e.code === 'no_session') write(null); else console.error(e); $('lPw').hidden = $('lGo').hidden = false; ask(false); return }
+      if (e.code !== 'net') { if (e.code === 'no_session') write(null); else console.error(e); $('lPw').hidden = $('lGo').hidden = false; await hello(); return }
       say('Нет связи, пробую ещё раз…', true); await new Promise(r => setTimeout(r, wait));
     }
   }

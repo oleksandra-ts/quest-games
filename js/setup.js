@@ -1,7 +1,7 @@
 /* Загрузка игр автором: ключ автора проверяет база */
 import {connect} from './api.js';
 const $ = id => document.getElementById(id);
-const ERR = {bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
+const ERR = {bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
 const say = (id, t, ok) => { $(id).textContent = t; $(id).className = 'msg ' + (ok === true ? 'ok' : ok === false ? 'fa' : '') };
 let db, pack = null;
@@ -11,7 +11,7 @@ try { db = connect(window.QUEST) } catch (e) {
   $('stop').textContent = e.message === 'secret_key' ? 'В config.js вставлен секретный ключ. Он уже виден всем: в Supabase удали его и создай новый, а в config.js вставь Publishable key.' : 'Сначала впиши в config.js адрес и публичный ключ Supabase.';
 }
 
-const WORDS = 'фонарь метель пряник сугроб компас варежка маяк ракета облако карамель печенье сова лисица барсук ёжик енот тюлень пингвин кит дельфин черепаха улитка бабочка кузнечик ромашка кактус тыква арбуз лимон малина орешек каштан жёлудь шишка мухомор тропинка мостик парус якорь штурвал бинокль телескоп магнит пружина шестерёнка молоток лестница колокол барабан гитара труба скрипка афиша билет чемодан рюкзак палатка костёр котелок чайник самовар кружка ложка подушка одеяло тапочки шарф свитер пуговица нитка клубок зонтик лужа радуга гроза туман иней сосулька снегирь синица дятел воробей журавль филин бобр выдра хомяк жираф зебра верблюд лама панда коала кенгуру попугай фламинго осьминог краб ракушка жемчуг остров пещера вулкан ледник водопад озеро ручей поляна роща клевер василёк тюльпан кувшинка камыш лодка плот весло карусель качели самокат скейт клюшка мячик ракетка кубик домино шахматы пазл рисунок краски альбом глобус атлас конверт марка открытка записка сундук замок ключик кольцо браслет корона мантия плащ сапоги шляпа перо чернила свиток'.split(' ');
+const WORDS = 'amber apple arrow autumn badge bagel banjo basil beach beaver berry birch biscuit blanket bloom bottle breeze bridge brook bubble bucket button cabin cactus camel candle canoe carrot castle cedar cello cherry circus cloud clover cocoa comet cookie copper coral cotton cricket crystal cupcake daisy dolphin domino donkey drum eagle echo ember falcon feather fern fiddle firefly flute forest fossil fountain fox galaxy garden ginger glacier globe guitar hammer harbor hazel hedgehog helmet honey igloo island ivory jacket jasmine jelly jungle kayak kettle kitten koala ladder lagoon lantern lemon lighthouse lilac lizard llama magnet mango maple marble meadow melon mirror mitten monkey muffin nectar noodle nutmeg oasis ocean olive orbit orchid otter owl paddle panda paper parrot peach pebble pencil penguin pepper piano pickle pillow planet pocket pony popcorn potato puddle pumpkin puzzle quilt rabbit raccoon radio rainbow raven ribbon river robin rocket saddle sailor scarf seashell shadow silver sketch snail sparrow spoon squirrel sunset swan teapot thunder tiger toffee tulip tunnel turtle umbrella valley vanilla velvet violet waffle walnut whale whistle willow window yogurt zebra'.split(' ');
 const rnd = n => { const a = new Uint32Array(1), top = Math.floor(2 ** 32 / n) * n; do crypto.getRandomValues(a); while (a[0] >= top); return a[0] % n };
 const invent = () => [WORDS[rnd(WORDS.length)], WORDS[rnd(WORDS.length)], WORDS[rnd(WORDS.length)], 10 + rnd(90)].join('-');
 document.querySelectorAll('[data-gen]').forEach(b => b.addEventListener('click', () => { $(b.dataset.gen).value = invent() }));
@@ -40,7 +40,7 @@ $('file').addEventListener('change', async () => {
   try {
     const p = JSON.parse(await f.text());
     if (p.format !== 'quest-pack-1' || !p.player?.heroes || !p.host?.scenes || !Array.isArray(p.files)) throw 0;
-    pack = p; if (!$('gid').value) $('gid').value = p.id || '';
+    pack = p; $('wel').value = p.player.welcome || ''; if (!$('gid').value) $('gid').value = p.id || '';
     say('mFile', `${p.player.title}: героев ${p.player.heroes.length}, картинок ${p.files.length}`, true);
   } catch { say('mFile', ERR.bad_pack, false) }
 });
@@ -50,6 +50,8 @@ $('form').addEventListener('submit', async e => {
   const p_key = $('key').value.trim(), p_game = $('gid').value.trim().toLowerCase(), pp = $('pp').value.trim(), hp = $('hp').value.trim();
   if ($('file').files[0] && !pack) { say('mGo', ERR.bad_pack, false); return }
   if (!pack && !pp && !hp) { say('mGo', 'Выбери файл игры или впиши новый пароль', false); return }
+  if (![pp, hp].every(p => /^[\x20-\x7e]*$/.test(p))) { say('mGo', ERR.latin_password, false); return }
+  if (pack) pack.player.welcome = $('wel').value.trim();
   $('go').disabled = true; $('done').hidden = true;
   try {
     say('mGo', 'Сохраняю…');

@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@300..700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/setup.css?v=20261224-4">
+<link rel="stylesheet" href="css/setup.css?v=20261225-1">
 </head>
 <body>
 <svg hidden>
@@ -32,6 +32,9 @@
   <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9M4.5 15v2.5a2.5 2.5 0 0 0 2.5 2.5h10a2.5 2.5 0 0 0 2.5-2.5V15"/></symbol>
   <symbol id="i-pic" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 4.6-3.6a2 2 0 0 1 2.5.1L13 15l2.4-2.3a2 2 0 0 1 2.7 0l2.4 2.2"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/></symbol>
+  <symbol id="i-tiles" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-rows" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
   <symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4.5H7.5A2.5 2.5 0 0 0 5 7v10a2.5 2.5 0 0 0 2.5 2.5H10M10.5 12H20M16.5 8.5 20 12l-3.5 3.5"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/></symbol>
 </svg>
@@ -50,13 +53,13 @@
 
   <div id="list" hidden>
     <header class="bar"><span class="brand"><span class="mark"><svg><use href="#i-die"/></svg></span>Мои игры</span>
-      <button class="btn" id="eye" type="button" aria-pressed="false"><svg><use href="#i-eye"/></svg><span>Показать пароли</span></button>
       <button class="btn dark" id="new" type="button"><svg><use href="#i-plus"/></svg>Новая игра</button>
       <button class="btn round" id="out" type="button" aria-label="Выйти" title="Выйти"><svg><use href="#i-out"/></svg></button>
     </header>
     <div class="stats" id="stats" role="group" aria-label="Какие игры показать"></div>
     <div class="tools"><label class="find"><svg><use href="#i-search"/></svg><input id="q" type="search" placeholder="Игра, клиент, телефон, почта" aria-label="Найти игру или клиента" autocomplete="off"></label>
-      <select id="byCl" aria-label="Клиент"></select></div>
+      <select id="byCl" aria-label="Клиент"></select>
+      <div class="picks langs view" id="view" role="group" aria-label="Вид списка"><button class="pick" type="button" data-view="tiles"><svg><use href="#i-tiles"/></svg>Плитка</button><button class="pick" type="button" data-view="table"><svg><use href="#i-rows"/></svg>Таблица</button></div></div>
     <div class="msg" id="mList" role="status"></div>
     <div class="games" id="games"></div>
   </div>
@@ -66,6 +69,7 @@
       <button class="btn" type="button" id="back"><svg><use href="#i-back"/></svg><span>К списку игр</span></button>
       <h1 id="formT" tabindex="-1"></h1>
       <nav id="nav" aria-label="Разделы">
+        <a href="#s-play"><svg><use href="#i-die"/></svg>Игра</a>
         <a href="#s-name"><svg><use href="#i-tag"/></svg>Название</a>
         <a href="#s-client"><svg><use href="#i-user"/></svg>Клиент</a>
         <a href="#s-form"><svg><use href="#i-text"/></svg>Анкета</a>
@@ -75,13 +79,17 @@
       </nav>
     </aside>
     <div class="parts">
+      <section class="card" id="s-play" hidden><div class="top"><h2>Игра</h2><button class="btn sm" id="eye" type="button" aria-pressed="false"><svg><use href="#i-eye"/></svg><span>Показать пароли</span></button></div>
+        <dl class="rows" id="play"></dl><div class="msg" id="mPlay" role="status"></div>
+        <button class="btn dark" type="button" id="give"><svg><use href="#i-copy"/></svg><span>Скопировать для игроков</span></button>
+      </section>
       <section class="card" id="s-name"><h2>Название</h2>
         <label for="ttl">Как называется игра</label><input id="ttl" autocomplete="off" maxlength="200" required>
         <label for="gid">Имя для ссылки: латиница, цифры, дефис</label><input id="gid" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" required><p id="gidP">После сохранения его уже не поменять.</p>
       </section>
       <section class="card" id="s-client"><h2>Клиент</h2>
         <p>Имя и хотя бы один контакт. Если игра для себя, оставь пустым.</p>
-        <div class="two" id="cli"></div><datalist id="cliAll"></datalist>
+        <div class="two" id="cli"></div><div class="ways" id="ways"></div><datalist id="cliAll"></datalist>
       </section>
       <section class="card" id="s-form"><div class="top"><h2>Анкета</h2><div class="picks langs" id="langs" role="group" aria-label="Язык анкеты"></div></div>
         <div class="gate" id="lnk"><div><b id="lnkT"></b><p id="lnkP"></p></div><div class="acts"><button class="btn sm dark" type="button" id="lnkGo"><svg><use href="#i-copy"/></svg><span></span></button><button class="btn sm" type="button" id="lnkOff">Закрыть ссылку</button></div></div>
@@ -120,7 +128,7 @@
         <input id="file" type="file" accept=".json,application/json" aria-label="Файл игры"><div class="msg" id="mFile" role="status"></div>
         <div id="welBox" hidden><label for="wel">Приветствие на первом экране</label><textarea id="wel" rows="4" maxlength="240"></textarea><p>Название и приветствие видны до пароля, поэтому без имён и подсказок.</p></div>
       </section>
-      <section class="card" id="pws" hidden><h2>Пароли</h2>
+      <section class="card" id="pws" hidden><h2 id="pwT">Пароли</h2>
         <p id="pwP"></p>
         <div class="two">
           <div><label for="pp">Для игроков</label><input id="pp" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"><button class="btn sm" type="button" data-gen="pp">Придумать</button></div>
@@ -129,11 +137,12 @@
         <div class="gate" id="gate" hidden><div><b id="gateT"></b><p id="gateP"></p></div><button class="btn sm" type="button" id="gateGo"></button></div>
         <div class="msg" id="mGate" role="status"></div>
       </section>
+      <section class="card gone" id="s-del" hidden><p>Игра удалится вместе с анкетой, фото и паролями. Вернуть её нельзя.</p><button class="btn sm" type="button" id="del"><svg><use href="#i-bin"/></svg><span>Удалить игру</span></button><div class="msg" id="mDel" role="status"></div></section>
       <div class="save"><div class="msg" id="mGo" role="status"></div><button class="btn dark" id="go">Сохранить</button></div>
     </div>
   </form>
 </main>
 <script src="config.js"></script>
-<script type="module" src="js/setup.js?v=20261224-4"></script>
+<script type="module" src="js/setup.js?v=20261225-1"></script>
 </body>
 </html>

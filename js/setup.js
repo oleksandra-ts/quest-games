@@ -1,12 +1,13 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
-import {connect} from './api.js?v=20261224-4';
-import {build, readReply, isRussian} from './prompts.js?v=20261224-4';
-import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, drawStep, drawClient, shrink} from './brief.js?v=20261224-4';
+import {connect} from './api.js?v=20261225-1';
+import {build, readReply, isRussian} from './prompts.js?v=20261225-1';
+import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, drawStep, drawClient, shrink} from './brief.js?v=20261225-1';
 const $ = id => document.getElementById(id);
 const ERR = {brief_changed: 'Клиент только что прислал ответы. Вернись к списку и открой игру ещё раз, чтобы их не затереть', bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
 const say = (id, t, ok) => { $(id).textContent = t; $(id).className = 'msg ' + (ok === true ? 'ok' : ok === false ? 'fa' : '') };
-let db, pack = null, games = [], cur = null, dirty = false, added = [], removed = [], seen = false, only = 'all';
+let db, pack = null, games = [], cur = null, dirty = false, added = [], removed = [], seen = false, only = 'all', view = 'tiles';
+try { if (localStorage.getItem('quest-view') === 'table') view = 'table' } catch {}
 const author = (fn, args, ms) => db.rpc('quest_author_' + fn, {p_key: $('key').value.trim(), ...args}, ms);
 
 try { db = connect(window.QUEST) } catch (e) {
@@ -34,30 +35,40 @@ const briefOf = g => g?.brief ? tidy(g.brief) : g?.answers ? fromText(g.answers)
 
 const row = (name, body, ...acts) => { const r = el('div', 'row', ''), a = el('div', 'acts', ''); a.append(...acts); r.append(el('dt', '', name), body, a); return r };
 const secret = (name, value, empty) => row(name, el('dd', value ? seen ? '' : 'dots' : 'none', value ? seen ? value : '••••••••' : empty), ...(value ? [button('ico', 'copy', 'Скопировать: ' + name.toLowerCase(), e => copy(e.currentTarget, value), true)] : []));
-function card(g) {
-  const box = el('section', 'card game', ''), url = link(g.id), acts = el('div', 'acts', ''), top = el('div', 'top', ''), head = el('div', '', ''), chip = el('span', 'chip' + (g.closed ? ' shut' : g.live ? ' live' : ''), '');
-  const n = g.photos?.length, c = g.b.client, form = (g.sent ? 'Клиент прислал ответы' : !isEmpty(g.b) ? 'Анкета есть' : g.link ? 'Ждём ответы клиента' : 'Анкета пустая') + (n ? `, фото: ${n}` : '');
-  chip.append(icon(g.closed ? 'lock' : g.live ? 'check' : 'pen'), g.closed ? 'Доступ закрыт' : g.live ? 'Можно играть' : 'Черновик');
-  head.append(el('h2', '', g.title), el('small', '', form + ' · ' + day(g.updated))); top.append(head, chip); box.append(top);
-  const who = el('dl', 'rows', ''), dd0 = el('dd', c.name ? '' : 'none', c.name || 'Не указан'), ways = contacts(c);
-  if (ways.length) { const line = el('span', 'ways', ''); line.append(...ways.map(([k, name, v]) => way(k, name, v))); dd0.append(line) }
-  who.append(row('Клиент', dd0)); box.append(who);
-  if (g.live) {
-    const a = el('a', '', url.replace(/^https?:\/\//, '')), dd = el('dd', '', ''), rows = el('dl', 'rows', ''), none = 'pp' in g ? 'Ещё не сохранён. Впиши его через «Изменить»' : 'Сначала обнови базу в Supabase';
-    a.href = url; a.target = '_blank'; a.rel = 'noopener'; dd.append(a);
-    rows.append(row('Ссылка', dd, button('ico', 'copy', 'Скопировать ссылку', e => copy(e.currentTarget, url), true)), secret('Пароль игроков', g.pp, none), secret('Пароль ведущего', g.hp, none),
-      row('Проверить игру', el('dd', 'sub', 'Откроется копия, ход игры не изменится'), ...[['host', 'Ведущим'], ['player', 'Игроком']].map(([r, t]) => el('button', 'btn sm', t, e => check(e.currentTarget, g, r))))); rows.lastChild.classList.add('try'); box.append(rows);
-    if (g.pp && !g.closed) acts.append(button('dark', 'copy', 'Скопировать для игроков', e => copy(e.currentTarget, `${g.title}\n${url}\nПароль: ${g.pp}`)));
-  } else box.append(el('p', '', 'Когда игра будет собрана, добавь её файл и пароли.'));
-  /* первое нажатие раскрывает вопрос, второе удаляет */
-  const calm = () => { del.className = 'btn ico'; del.querySelector('span')?.remove(); del.setAttribute('aria-label', 'Удалить') };
-  const del = button('ico', 'bin', 'Удалить', async () => {
-    if (!del.querySelector('span')) { del.className = 'btn bad'; del.removeAttribute('aria-label'); del.append(el('span', '', 'Удалить вместе с анкетой?')); setTimeout(calm, 4000); return }
-    try { await author('delete', {p_game: g.id}); await list() } catch (e) { say('mList', text(e), false) }
-  }, true);
-  acts.append(button('', 'text', 'Анкета', () => { edit(g); $('s-form').scrollIntoView() }), button('', 'pen', 'Изменить', () => edit(g)), del); box.append(acts);
-  return box;
+/* состояние игры одним словом: от него зависит, что делать дальше */
+function status(g) {
+  const [cls, pic, t] = g.closed ? ['shut', 'lock', 'Доступ закрыт'] : g.live ? ['live', 'check', 'Можно играть'] : g.sent ? ['sent', 'text', 'Ответы пришли'] : g.link ? ['', 'text', 'Ждём ответы'] : ['', 'pen', 'Черновик'];
+  const chip = el('span', 'chip ' + cls, ''); chip.append(icon(pic), t); return chip;
 }
+const clientName = g => g.b.client.name || contacts(g.b.client)[0]?.[2] || '', client = (tag, g) => el(tag, 'who' + (clientName(g) ? '' : ' none'), clientName(g) || 'Клиент не указан');
+const enter = g => { const b = button('sm', 'next', 'Открыть', () => edit(g)); b.setAttribute('aria-label', 'Открыть: ' + g.title); return b };
+function card(g) {
+  const box = el('section', 'card game', ''), h = el('h2', '', g.title), foot = el('div', 'foot', ''); h.title = g.title;
+  foot.append(client('p', g), enter(g)); box.append(status(g), h, foot); return box;
+}
+function table(found) {
+  const t = el('table', 'card', ''), head = t.createTHead().insertRow(), body = t.createTBody();
+  for (const n of ['Игра', 'Клиент', 'Статус']) { const th = el('th', '', n); th.scope = 'col'; head.append(th) } head.append(el('td', '', ''));
+  for (const g of found) { const tr = body.insertRow(), name = el('th', '', g.title), st = el('td', '', ''), go = el('td', '', ''); tr.className = 'game'; name.scope = 'row'; st.append(status(g)); go.append(enter(g)); tr.append(name, client('td', g), st, go) }
+  return t;
+}
+/* Всё для игры и проверки: ссылка, пароли, вход без паролей */
+function access() {
+  const g = cur; $('s-play').hidden = $('nav').firstElementChild.hidden = !g?.live; if (!g?.live) return;
+  const url = link(g.id), a = el('a', '', url.replace(/^https?:\/\//, '')), dd = el('dd', '', ''), none = 'pp' in g ? 'Ещё не сохранён. Впиши его ниже, в «Сменить пароли»' : 'Сначала обнови базу в Supabase';
+  a.href = url; a.target = '_blank'; a.rel = 'noopener'; dd.append(a);
+  const go = row('Проверить игру', el('dd', 'sub', 'Откроется копия, ход игры не изменится'), ...[['host', 'Ведущим'], ['player', 'Игроком']].map(([r, t]) => el('button', 'btn sm', t, e => check(e.currentTarget, g, r)))); go.classList.add('try');
+  $('play').replaceChildren(row('Ссылка', dd, button('ico', 'copy', 'Скопировать ссылку', e => copy(e.currentTarget, url), true)), secret('Пароль игроков', g.pp, none), secret('Пароль ведущего', g.hp, none), go);
+  $('give').hidden = !g.pp || g.closed;
+}
+$('give').addEventListener('click', () => copy($('give'), `${cur.title}\n${link(cur.id)}\nПароль: ${cur.pp}`));
+/* первое нажатие раскрывает вопрос, второе удаляет */
+const calm = () => { delete $('del').dataset.sure; $('del').className = 'btn sm'; $('del').querySelector('span').textContent = 'Удалить игру' };
+$('del').addEventListener('click', async () => {
+  if (!$('del').dataset.sure) { $('del').dataset.sure = 1; $('del').className = 'btn sm bad'; $('del').querySelector('span').textContent = 'Точно удалить вместе с анкетой?'; setTimeout(calm, 4000); return }
+  const t = cur.title; $('del').disabled = true;
+  try { await author('delete', {p_game: cur.id}); dirty = false; await list(); show('list'); history.back(); say('mList', `«${t}»: удалено`, true) } catch (e) { say('mDel', text(e), false) } finally { $('del').disabled = false; calm() }
+});
 /* контакт сразу открывает письмо, звонок или чат */
 function way(k, name, v) {
   const d = v.replace(/\D/g, ''), full = v.trim().startsWith('+') || d.length > 10, nick = v.replace(/^(https?:\/\/)?t\.me\//i, '').replace(/^@/, '');
@@ -66,13 +77,13 @@ function way(k, name, v) {
 }
 /* Открыть игру без паролей. Вкладку открываем до запроса, иначе браузер посчитает её рекламой */
 async function check(btn, g, p_role) {
-  const w = window.open('about:blank'); btn.disabled = true; say('mList', '');
+  const w = window.open('about:blank'); btn.disabled = true; say('mPlay', '');
   try {
     const d = await author('open', {p_game: g.id, p_role}, 30000);
     for (const k of Object.keys(localStorage)) if (k.startsWith('quest-token-test-') && !k.includes(d.id)) localStorage.removeItem(k);
     localStorage.setItem(`quest-token-${d.id}:${p_role}`, d.token);
     const url = link(d.id) + '&as=' + p_role + (p_role === 'host' ? '#gm' : ''); w ? w.location.replace(url) : location.assign(url);
-  } catch (e) { w?.close(); say('mList', text(e), false); $('mList').scrollIntoView({block: 'center'}) } finally { btn.disabled = false }
+  } catch (e) { w?.close(); say('mPlay', text(e), false) } finally { btn.disabled = false }
 }
 
 /* Один клиент у нескольких игр: совпал любой контакт, а если контактов нет, имя */
@@ -102,7 +113,9 @@ function draw() {
   /* телефон ищем по цифрам: «067 123» найдёт «+380 (67) 123…» */
   const core = s => s.replace(/\D/g, '').replace(/^(380|0)(?=\d{2})/, ''), digits = g => contacts(g.b.client).some(c => core(c[2]).includes(core(num)));
   const found = games.filter(g => is(g) && (!cl || (ids ? ids.has(g.id) : !keysOf(g.b.client).length)) && (!q || g.find.includes(q) || tel && digits(g)));
-  $('games').replaceChildren(...found.length ? found.map(card) : [el('p', 'empty', games.length ? 'Здесь ничего нет. Выбери «Все игры» и «Все клиенты» или измени поиск.' : 'Игр пока нет. Нажми «Новая игра», чтобы сохранить первую анкету.')]);
+  $('games').className = view === 'table' && found.length ? '' : 'games';
+  for (const b of $('view').children) b.setAttribute('aria-pressed', b.dataset.view === view);
+  $('games').replaceChildren(...found.length ? view === 'table' ? [table(found)] : found.map(card) : [el('p', 'empty', games.length ? 'Здесь ничего нет. Выбери «Все игры» и «Все клиенты» или измени поиск.' : 'Игр пока нет. Нажми «Новая игра», чтобы сохранить первую анкету.')]);
 }
 async function list() {
   games = await author('list'); say('mList', '');
@@ -110,10 +123,12 @@ async function list() {
   draw();
 }
 $('byCl').addEventListener('change', draw);
+/* плитка или таблица: выбор помнит этот браузер */
+for (const b of $('view').children) b.addEventListener('click', () => { view = b.dataset.view; try { localStorage.setItem('quest-view', view) } catch {} draw() });
 $('q').addEventListener('input', draw);
 const show = id => { for (const x of ['auth', 'list', 'form']) $(x).hidden = x !== id; scrollTo(0, 0) };
 /* пароли скрыты, чтобы не попали на снимок экрана; копировать можно и так */
-$('eye').addEventListener('click', () => { seen = !seen; $('eye').querySelector('span').textContent = seen ? 'Скрыть пароли' : 'Показать пароли'; $('eye').setAttribute('aria-pressed', seen); draw() });
+$('eye').addEventListener('click', () => { seen = !seen; $('eye').querySelector('span').textContent = seen ? 'Скрыть пароли' : 'Показать пароли'; $('eye').setAttribute('aria-pressed', seen); access() });
 $('auth').addEventListener('submit', async e => {
   e.preventDefault(); say('mKey', 'Проверяю…');
   try { await list(); say('mKey', ''); show('list') } catch (e) { say('mKey', text(e), false) }
@@ -122,6 +137,7 @@ $('auth').addEventListener('submit', async e => {
 /* ---------- одна игра ---------- */
 function parts() {
   $('formT').textContent = cur ? cur.title : 'Новая игра';
+  access(); $('s-del').hidden = !cur; $('pwT').textContent = cur?.live ? 'Сменить пароли' : 'Пароли';
   $('gid').readOnly = !!cur; $('gidP').hidden = !!cur;
   $('fileP').textContent = cur?.live ? 'Игра уже загружена. Файл нужен, только чтобы её обновить.' : 'Когда игра собрана, выбери её файл. До этого можно сохранить черновик с анкетой.';
   $('gate').hidden = !cur?.live;
@@ -142,7 +158,7 @@ function edit(g) {
   cur = g; pack = null; added = []; removed = [];
   $('form').reset(); $('ttl').value = g?.title || ''; $('gid').value = g?.id || ''; brief = briefOf(g); pos = {step: 0, cur: 0}; $('wel').value = g?.welcome || ''; $('phs').replaceChildren();
   delete $('gid').dataset.own; for (const m of ['mFile', 'mPh', 'mGo']) say(m, '');
-  say('mReply', ''); say('mGate', ''); say('mTr', ''); made = null; own = structuredClone(g?.art || {}); src = null; $('artBox').hidden = true; loadArt(g);
+  say('mReply', ''); say('mGate', ''); say('mTr', ''); say('mPlay', ''); say('mDel', ''); calm(); made = null; own = structuredClone(g?.art || {}); src = null; $('artBox').hidden = true; loadArt(g);
   say('mLnk', ''); say('mAns', ''); form(); parts(); dirty = false; if (!history.state?.game) history.pushState({game: 1}, ''); show('form'); $('formT').focus({preventScroll: true}); mark();
   for (const name of g?.photos || []) {
     const set = thumb(name);
@@ -154,11 +170,13 @@ $('new').addEventListener('click', () => edit(null));
 /* ---------- клиент и анкета ---------- */
 let brief = blank(), pos = {step: 0, cur: 0}, redo = 0;
 const answered = () => { touched(); clearTimeout(redo); redo = setTimeout(arts, 500) };
+const ways = () => $('ways').replaceChildren(...contacts(brief.client).map(([k, name, v]) => way(k, name, v)));
 function form() {
   const all = people();
   $('cliAll').replaceChildren(...all.map(p => p.client.name).filter(Boolean).map(n => new Option(n)));
   /* выбрали знакомого клиента: контакты подставятся сами */
-  drawClient($('cli'), brief, {lang: 'ru', list: 'cliAll', changed: touched, named: name => { const p = all.find(p => p.client.name === name); if (p && !contacts(brief.client).length) { brief.client = {...p.client}; form(); touched() } }});
+  drawClient($('cli'), brief, {lang: 'ru', list: 'cliAll', changed: () => { touched(); ways() }, named: name => { const p = all.find(p => p.client.name === name); if (p && !contacts(brief.client).length) { brief.client = {...p.client}; form(); touched() } }});
+  ways();
   $('langs').replaceChildren(...LANGS.map(([id, name]) => { const b = el('button', 'pick', {ru: 'Рус', en: 'Eng', uk: 'Укр'}[id], () => { brief.lang = id; touched(); form(); $('langs').querySelector('[aria-pressed=true]').focus() }); b.title = name; b.setAttribute('aria-label', name); b.setAttribute('aria-pressed', brief.lang === id); return b }));
   const i = LANGS.findIndex(l => l[0] === brief.lang);
   $('steps').replaceChildren(...UI.steps.map((s, n) => { const b = el('button', 'pick', s[i], () => { pos.step = n; form(); $('steps').children[n].focus() }); b.setAttribute('aria-pressed', pos.step === n); return b }));

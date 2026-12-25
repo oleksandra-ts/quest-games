@@ -1,7 +1,7 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
 import {connect} from './api.js?v=20261225-1';
 import {build, readReply, isRussian} from './prompts.js?v=20261225-1';
-import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, drawStep, drawClient, shrink} from './brief.js?v=20261225-1';
+import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261225-1';
 const $ = id => document.getElementById(id);
 const ERR = {brief_changed: 'Клиент только что прислал ответы. Вернись к списку и открой игру ещё раз, чтобы их не затереть', bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
@@ -42,14 +42,19 @@ function status(g) {
 }
 const clientName = g => g.b.client.name || contacts(g.b.client)[0]?.[2] || '', client = (tag, g) => el(tag, 'who' + (clientName(g) ? '' : ' none'), clientName(g) || 'Клиент не указан');
 const enter = g => { const b = button('sm', 'next', 'Открыть', () => edit(g)); b.setAttribute('aria-label', 'Открыть: ' + g.title); return b };
+/* вписанное вручную важнее анкеты */
+const facts = (b, art) => { const f = gist(b); for (const k in f) f[k] = art?.card?.[k] || f[k]; return f };
+const players = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'игрок' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 11 || n % 100 > 14) ? 'игрока' : 'игроков');
+const about = (tag, g) => { const e = el(tag, 'about' + (g.f.about ? '' : ' none'), g.f.about || 'Описания пока нет'); e.title = g.f.about; return e };
 function card(g) {
-  const box = el('section', 'card game', ''), h = el('h2', '', g.title), foot = el('div', 'foot', ''); h.title = g.title;
-  foot.append(client('p', g), enter(g)); box.append(status(g), h, foot); return box;
+  const box = el('section', 'card game', ''), h = el('h2', '', g.title), foot = el('div', 'foot', ''), meta = el('div', 'meta', ''); h.title = g.title;
+  for (const [pic, t] of [['star', g.f.style], ['team', g.f.count && players(g.f.count)]]) if (t) { const s = el('span', '', ''), b = el('span', '', t); b.title = t; s.append(icon(pic), b); meta.append(s) }
+  foot.append(client('p', g), enter(g)); box.append(status(g), h, about('p', g), meta, foot); return box;
 }
 function table(found) {
   const t = el('table', 'card', ''), head = t.createTHead().insertRow(), body = t.createTBody();
-  for (const n of ['Игра', 'Клиент', 'Статус']) { const th = el('th', '', n); th.scope = 'col'; head.append(th) } head.append(el('td', '', ''));
-  for (const g of found) { const tr = body.insertRow(), name = el('th', '', g.title), st = el('td', '', ''), go = el('td', '', ''); tr.className = 'game'; name.scope = 'row'; st.append(status(g)); go.append(enter(g)); tr.append(name, client('td', g), st, go) }
+  for (const n of ['Игра', 'Стиль', 'Игроки', 'Клиент', 'Статус']) { const th = el('th', '', n); th.scope = 'col'; head.append(th) } head.append(el('td', '', ''));
+  for (const g of found) { const tr = body.insertRow(), name = el('th', '', g.title), style = el('td', 'style', g.f.style), count = el('td', 'count', ''), st = el('td', '', ''), go = el('td', '', ''); tr.className = 'game'; name.scope = 'row'; count.append(el('span', '', String(g.f.count)), el('span', 'word', g.f.count ? players(g.f.count).replace(/^\d+/, '') : '')); if (g.f.about) name.append(about('p', g)); st.className = 'st'; st.append(status(g)); go.append(enter(g)); tr.append(name, style, count, client('td', g), st, go) }
   return t;
 }
 /* Всё для игры и проверки: ссылка, пароли, вход без паролей */
@@ -119,7 +124,7 @@ function draw() {
 }
 async function list() {
   games = await author('list'); say('mList', '');
-  for (const g of games) { g.b = briefOf(g); g.find = [g.title, g.id, g.b.client.name, ...contacts(g.b.client).map(c => c[2]), toText(g.b)].join('\n').toLowerCase() }
+  for (const g of games) { g.b = briefOf(g); g.f = facts(g.b, g.art); g.find = [g.title, g.id, g.f.style, g.f.about, g.b.client.name, ...contacts(g.b.client).map(c => c[2]), toText(g.b)].join('\n').toLowerCase() }
   draw();
 }
 $('byCl').addEventListener('change', draw);
@@ -169,7 +174,11 @@ $('new').addEventListener('click', () => edit(null));
 
 /* ---------- клиент и анкета ---------- */
 let brief = blank(), pos = {step: 0, cur: 0}, redo = 0;
-const answered = () => { touched(); clearTimeout(redo); redo = setTimeout(arts, 500) };
+const answered = () => { touched(); hints(); clearTimeout(redo); redo = setTimeout(arts, 500) };
+/* поля карточки: пока пусто, подсказка показывает, что возьмётся из анкеты */
+const CARD = {style: 'cStyle', count: 'cCount', about: 'cAbout'};
+const hints = () => { const f = gist(brief); for (const k in CARD) { $(CARD[k]).value = own.card?.[k] || ''; $(CARD[k]).placeholder = f[k] ? 'Из анкеты: ' + f[k] : '' } };
+for (const k in CARD) $(CARD[k]).addEventListener('input', () => { const v = $(CARD[k]).value.trim(); own.card = {...own.card, [k]: k === 'count' ? +v || '' : v}; touched() });
 const ways = () => $('ways').replaceChildren(...contacts(brief.client).map(([k, name, v]) => way(k, name, v)));
 function form() {
   const all = people();
@@ -181,6 +190,7 @@ function form() {
   const i = LANGS.findIndex(l => l[0] === brief.lang);
   $('steps').replaceChildren(...UI.steps.map((s, n) => { const b = el('button', 'pick', s[i], () => { pos.step = n; form(); $('steps').children[n].focus() }); b.setAttribute('aria-pressed', pos.step === n); return b }));
   drawStep($('brief'), brief, pos, {lang: brief.lang, changed: answered, noClient: true});
+  hints();
   $('restBox').hidden = !brief.rest; $('rest').value = brief.rest; $('phP').hidden = !brief.del; $('blank').href = 'brief.html?l=' + brief.lang; linkBox();
 }
 $('rest').addEventListener('input', () => { brief.rest = $('rest').value });

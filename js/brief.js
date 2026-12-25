@@ -109,6 +109,8 @@ export function tidy(d) {
 export const contacts = c => CONTACT.filter(q => c?.[q.k]?.trim()).map(q => [q.k, q.l[0], c[q.k].trim()]);
 const named = p => p.name.trim();
 export const isEmpty = b => !b || !b.rest && !Object.keys({...b.event, ...b.play, ...b.story}).length && !b.world.pick.length && Object.keys(b.world).length < 2 && !b.players.some(p => named(p) || p.age);
+/* Коротко об игре для карточки: стиль, сколько человек за столом (вместе с ведущим), завязка */
+export const gist = b => ({style: [...b.world.pick.filter(k => k !== 'any').map(k => WORLDS.find(w => w[0] === k)[1]), b.world.custom?.trim()].filter(Boolean).join(' + '), count: b.players.filter(p => named(p) || p.age).length || '', about: b.story.goal?.trim() || ''});
 /* Чего не хватает, чтобы отправить: [шаг, номер участника] */
 export function missing(b) {
   if (!b.client.name?.trim() || !contacts(b.client).length) return {step: 0};

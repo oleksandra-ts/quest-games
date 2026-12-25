@@ -32,6 +32,8 @@
   <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9M4.5 15v2.5a2.5 2.5 0 0 0 2.5 2.5h10a2.5 2.5 0 0 0 2.5-2.5V15"/></symbol>
   <symbol id="i-pic" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 4.6-3.6a2 2 0 0 1 2.5.1L13 15l2.4-2.3a2 2 0 0 1 2.7 0l2.4 2.2"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 4c.8 4.800 3.200 7.200 8 8-4.800.800-7.200 3.200-8 8-.800-4.800-3.200-7.200-8-8 4.800-.800 7.200-3.200 8-8z"/></symbol>
+  <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.500"/><path d="M3 19c.5-3.500 2.800-5 6-5s5.500 1.500 6 5M15.500 5.300a3.500 3.500 0 0 1 0 6.400M17.500 14.400c2 .6 3.200 2.100 3.500 4.600"/></symbol>
   <symbol id="i-tiles" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></symbol>
   <symbol id="i-rows" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
@@ -70,7 +72,7 @@
       <h1 id="formT" tabindex="-1"></h1>
       <nav id="nav" aria-label="Разделы">
         <a href="#s-play"><svg><use href="#i-die"/></svg>Игра</a>
-        <a href="#s-name"><svg><use href="#i-tag"/></svg>Название</a>
+        <a href="#s-name"><svg><use href="#i-tag"/></svg>Название и описание</a>
         <a href="#s-client"><svg><use href="#i-user"/></svg>Клиент</a>
         <a href="#s-form"><svg><use href="#i-text"/></svg>Анкета</a>
         <a href="#s-art"><svg><use href="#i-pic"/></svg>Картинки</a>
@@ -83,9 +85,12 @@
         <dl class="rows" id="play"></dl><div class="msg" id="mPlay" role="status"></div>
         <button class="btn dark" type="button" id="give"><svg><use href="#i-copy"/></svg><span>Скопировать для игроков</span></button>
       </section>
-      <section class="card" id="s-name"><h2>Название</h2>
+      <section class="card" id="s-name"><h2>Название и описание</h2>
         <label for="ttl">Как называется игра</label><input id="ttl" autocomplete="off" maxlength="200" required>
         <label for="gid">Имя для ссылки: латиница, цифры, дефис</label><input id="gid" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" required><p id="gidP">После сохранения его уже не поменять.</p>
+        <label for="cAbout">Короткое описание для карточки</label><textarea id="cAbout" rows="2" maxlength="300"></textarea>
+        <div class="two"><div><label for="cStyle">Стиль игры</label><input id="cStyle" autocomplete="off" maxlength="80"></div><div><label for="cCount">Сколько игроков вместе с ведущим</label><input id="cCount" type="number" inputmode="numeric" min="1" max="99"></div></div>
+        <p>Пустые поля заполнятся из анкеты сами.</p>
       </section>
       <section class="card" id="s-client"><h2>Клиент</h2>
         <p>Имя и хотя бы один контакт. Если игра для себя, оставь пустым.</p>

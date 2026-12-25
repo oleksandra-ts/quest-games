@@ -129,3 +129,5 @@ nav a[aria-current]{background:#fff;color:var(--ink);font-weight:500;box-shadow:
  nav{margin:0 -14px;padding-left:14px;padding-right:14px}.save .btn{min-width:0}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* доступ к игре: подпись и значение в одной строке, на телефоне друг под другом */
+@media(min-width:561px){#play .row{grid-template-columns:140px minmax(0,1fr) auto;align-items:center;min-height:60px}#play .row dt{grid-column:1;grid-row:1;font-size:15px}#play .row dd{grid-column:2;grid-row:1}#play .row .acts{grid-column:3;grid-row:1}}

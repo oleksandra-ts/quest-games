@@ -1,7 +1,7 @@
 /* Страница автора. Свой светлый стиль, со стилями игры не связан */
 :root{color-scheme:light;--ink:#141417;--mute:#64646e;--line:#dedee4;--soft:#f3f3f6;--bg1:#dcdce1;--bg2:#eceef4;--ok:#1d7a3a;--okb:#dff5dc;--wait:#7a5b00;--waitb:#fdf3c0;--bad:#b3261e;--badb:#fde5e3;--sky:#17688f;--skyb:#ddf0f9;--sh:0 1px 2px #1a1a2e08,0 14px 34px -16px #1a1a2e24}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;min-height:100dvh;color:var(--ink);font:400 16px/1.5 Onest,system-ui,sans-serif;background:#e4e4ea}
+html{scrollbar-gutter:stable}body{margin:0;min-height:100dvh;color:var(--ink);font:400 16px/1.5 Onest,system-ui,sans-serif;background:#e4e4ea}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(165deg,var(--bg1),var(--bg2) 60%,#e4e4ea)}
 h1,h2,p,dl,dd{margin:0}h1,h2{font-weight:400;letter-spacing:-.025em;line-height:1.15;overflow-wrap:anywhere}
 svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -57,7 +57,7 @@ select{appearance:none;width:100%;min-height:50px;padding:12px 44px 12px 16px;bo
 .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .card.game{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-height:280px}.card.game h2{font-size:24px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .game .foot{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:auto}.game p.who{color:var(--ink);font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.game .btn{flex:none}.game .btn svg{order:1}.game .who.none{color:var(--mute)} .about{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:15px;line-height:1.5;color:var(--mute)}.card.game>*{max-width:100%}.card.game .about{margin:0}
-.meta{display:flex;gap:6px 16px;font-size:15px}.meta>span{display:flex;align-items:center;gap:7px;min-width:0}.meta>span:last-child:not(:first-child){flex:none}.meta svg{width:18px;height:18px;flex:none;color:var(--mute)}.meta span span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px}.meta>span{display:flex;align-items:center;gap:7px;min-width:0}.st small{display:block;margin:5px 0 0 2px;font-size:14px;color:var(--mute);white-space:nowrap}.meta svg{width:18px;height:18px;flex:none;color:var(--mute)}.meta span span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 tbody th .about{-webkit-line-clamp:1;margin:2px 0 0;font-weight:400;font-size:14px}.word{display:none}td .chip{white-space:nowrap}
 table{width:100%;border-collapse:collapse;text-align:left}table.card{padding:8px 0;border-spacing:0;border-collapse:separate}th,td{padding:12px;border-top:1px solid var(--line);font-weight:400;overflow-wrap:break-word}thead th{white-space:nowrap}td.who{min-width:110px}#s-name .two+p{margin-top:12px}th:first-child{padding-left:28px}td:last-child{padding-right:20px;text-align:right;width:1%}
 thead th,thead td{border:0;font-size:14px;color:var(--mute);padding-top:10px;padding-bottom:10px}tbody th{font-size:18px;font-weight:500}tbody tr:hover>*{background:#fafafc}tbody tr:last-child:hover>:first-child{border-radius:0 0 0 20px}tbody tr:last-child:hover>:last-child{border-radius:0 0 20px 0}
@@ -76,7 +76,7 @@ thead th,thead td{border:0;font-size:14px;color:var(--mute);padding-top:10px;pad
 .editor>.side{position:sticky;top:20px}.stage{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 6px 20px}.stage .btn{background:#fff}.side h1:has(+.stage:not([hidden])){margin-bottom:14px}.side h1{font-size:34px;font-weight:300;margin:28px 6px 22px}
 nav{display:grid;gap:4px}nav button{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 18px;border:0;border-radius:999px;background:none;color:#4b4b54;text-align:left;white-space:nowrap}nav button:hover{background:#ffffff80}
 nav button[aria-current]{background:#fff;color:var(--ink);font-weight:500;box-shadow:var(--sh)}
-.parts{display:grid;gap:14px}.parts[data-on=main]>[data-tab]:not([data-tab=main]),.parts[data-on=form]>[data-tab]:not([data-tab=form]),.parts[data-on=art]>[data-tab]:not([data-tab=art]),.parts[data-on=file]>[data-tab]:not([data-tab=file]){display:none}#s-client:focus{outline:0}
+.parts{display:grid;gap:14px;align-content:start}.parts[data-on=main]>[data-tab]:not([data-tab=main]),.parts[data-on=form]>[data-tab]:not([data-tab=form]),.parts[data-on=art]>[data-tab]:not([data-tab=art]),.parts[data-on=file]>[data-tab]:not([data-tab=file]){display:none}#s-client:focus{outline:0}
 .file{position:relative;margin:14px 0 0;cursor:pointer;color:var(--ink)}.file input[type=file]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.file:focus-within{outline:2px solid var(--ink);outline-offset:2px}.parts .card{scroll-margin-top:20px}.parts h2{font-size:25px;margin-bottom:6px}.parts .top{align-items:center}.parts label+input+p,#welBox p{margin-top:8px;font-size:14px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}.two .btn{margin-top:8px}#mFile,#mPh{margin-top:8px}
 /* анкета: общая для клиента и автора */
@@ -125,6 +125,7 @@ nav button[aria-current]{background:#fff;color:var(--ink);font-weight:500;box-sh
 .save .msg{flex:1;padding-left:16px;line-height:1.3}.save .btn{min-width:150px}.save .left{display:none;padding-left:16px;font-size:15px;line-height:1.3}.save.dirty .msg:empty+.left{display:block}
 
 @media(max-width:900px){
+ .stat{padding:10px 14px 10px 10px;gap:8px;line-height:1.2}.tools select{flex-basis:200px}
  .editor{grid-template-columns:minmax(0,1fr);gap:16px}.editor>.side{position:static}.side h1{margin:20px 6px 16px}
  nav{display:flex;overflow-x:auto;margin:0 -20px;padding:4px 20px 10px;scrollbar-width:none}nav button{flex:none;background:#ffffff80}
 }

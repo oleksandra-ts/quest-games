@@ -1,7 +1,7 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
-import {connect} from './api.js?v=20261225-3';
-import {build, readReply, isRussian} from './prompts.js?v=20261225-3';
-import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261225-3';
+import {connect} from './api.js?v=20261225-4';
+import {build, readReply, isRussian} from './prompts.js?v=20261225-4';
+import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261225-4';
 const $ = id => document.getElementById(id);
 const ERR = {brief_changed: 'Клиент только что прислал ответы. Вернись к списку и открой игру ещё раз, чтобы их не затереть', bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
@@ -58,15 +58,17 @@ const enter = g => { const b = button('sm', 'next', 'Открыть', () => edit
 const facts = (b, art) => { const f = gist(b); for (const k in f) f[k] = art?.card?.[k] || f[k]; return f };
 const players = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'игрок' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 11 || n % 100 > 14) ? 'игрока' : 'игроков');
 const about = (tag, g) => { const e = el(tag, 'about' + (g.f.about ? '' : ' none'), g.f.about || 'Описания пока нет'); e.title = g.f.about; return e };
+/* сколько раз сыграли: у готовой игры, если база уже умеет считать */
+const played = g => !g.live || !('plays' in g) ? '' : g.plays ? 'Сыграли ' + times(g.plays) : isDone(g) ? '' : 'Ещё не играли';
 function card(g) {
   const box = el('section', 'card game', ''), h = el('h2', '', g.title), foot = el('div', 'foot', ''), meta = el('div', 'meta', ''); h.title = g.title;
-  for (const [pic, t] of [['star', g.f.style], ['team', g.f.count && players(g.f.count)]]) if (t) { const s = el('span', '', ''), b = el('span', '', t); b.title = t; s.append(icon(pic), b); meta.append(s) }
+  for (const [pic, t] of [['star', g.f.style], ['team', g.f.count && players(g.f.count)], ['again', played(g)]]) if (t) { const s = el('span', '', ''), b = el('span', '', t); b.title = t; s.append(icon(pic), b); meta.append(s) }
   foot.append(client('p', g), enter(g)); box.append(status(g), h, about('p', g), meta, foot); return box;
 }
 function table(found) {
   const t = el('table', 'card', ''), head = t.createTHead().insertRow(), body = t.createTBody();
   for (const n of ['Игра', 'Стиль', 'Игроки', 'Клиент', 'Статус']) { const th = el('th', '', n); th.scope = 'col'; head.append(th) } head.append(el('td', '', ''));
-  for (const g of found) { const tr = body.insertRow(), name = el('th', '', g.title), style = el('td', 'style', g.f.style), count = el('td', 'count', ''), st = el('td', '', ''), go = el('td', '', ''); tr.className = 'game'; name.scope = 'row'; count.append(el('span', '', String(g.f.count)), el('span', 'word', g.f.count ? players(g.f.count).replace(/^\d+/, '') : '')); if (g.f.about) name.append(about('p', g)); st.className = 'st'; st.append(status(g)); go.append(enter(g)); tr.append(name, style, count, client('td', g), st, go) }
+  for (const g of found) { const tr = body.insertRow(), name = el('th', '', g.title), style = el('td', 'style', g.f.style), count = el('td', 'count', ''), st = el('td', '', ''), go = el('td', '', ''); tr.className = 'game'; name.scope = 'row'; count.append(el('span', '', String(g.f.count)), el('span', 'word', g.f.count ? players(g.f.count).replace(/^\d+/, '') : '')); if (g.f.about) name.append(about('p', g)); st.className = 'st'; st.append(status(g)); if (played(g)) st.append(el('small', '', played(g))); go.append(enter(g)); tr.append(name, style, count, client('td', g), st, go) }
   return t;
 }
 const times = n => n + (n % 10 > 1 && n % 10 < 5 && (n % 100 < 11 || n % 100 > 14) ? ' раза' : ' раз');
@@ -199,6 +201,8 @@ const CARD = {style: 'cStyle', count: 'cCount', about: 'cAbout'};
 const hints = () => { const f = gist(brief); for (const k in CARD) { $(CARD[k]).value = own.card?.[k] || ''; $(CARD[k]).placeholder = f[k] ? 'Из анкеты: ' + f[k] : '' } };
 for (const k in CARD) $(CARD[k]).addEventListener('input', () => { const v = $(CARD[k]).value.trim(); own.card = {...own.card, [k]: k === 'count' ? +v || '' : v}; touched() });
 const ways = () => $('ways').replaceChildren(...contacts(brief.client).map(([k, name, v]) => way(k, name, v)));
+/* раздел короче прежнего: держим высоту страницы, чтобы вкладки не уезжали из-под курсора */
+const hold = () => { const p = $('parts'); p.style.minHeight = Math.max(0, innerHeight - p.getBoundingClientRect().top - 48) + 'px' };
 function form() {
   const all = people();
   $('cliAll').replaceChildren(...all.map(p => p.client.name).filter(Boolean).map(n => new Option(n)));
@@ -207,7 +211,7 @@ function form() {
   ways();
   $('langs').replaceChildren(...LANGS.map(([id, name]) => { const b = el('button', 'pick', {ru: 'Рус', en: 'Eng', uk: 'Укр'}[id], () => { brief.lang = id; touched(); form(); $('langs').querySelector('[aria-pressed=true]').focus() }); b.title = name; b.setAttribute('aria-label', name); b.setAttribute('aria-pressed', brief.lang === id); return b }));
   const i = LANGS.findIndex(l => l[0] === brief.lang);
-  $('steps').replaceChildren(...UI.steps.map((s, n) => { const b = el('button', 'pick', s[i], () => { pos.step = n; pos.all = false; form(); $('steps').children[n].focus() }); b.setAttribute('aria-pressed', pos.step === n); return b }));
+  $('steps').replaceChildren(...UI.steps.map((s, n) => { const b = el('button', 'pick', s[i], () => { hold(); pos.step = n; pos.all = false; form(); $('steps').children[n].focus({preventScroll: true}) }); b.setAttribute('aria-pressed', pos.step === n); return b }));
   drawStep($('brief'), brief, pos, {lang: brief.lang, changed: answered, noClient: true, read: () => icon('pen')});
   hints();
   $('restBox').hidden = !brief.rest; $('rest').value = brief.rest; $('rest').readOnly = true; $('phP').hidden = !brief.del; $('blank').href = 'brief.html?l=' + brief.lang; linkBox();
@@ -232,7 +236,7 @@ $('ansGo').addEventListener('click', () => {
 });
 /* разделы страницы: виден один, выбор не пишется в историю, чтобы «Назад» вёл к списку */
 function goTab(to) {
-  tab = to; $('parts').dataset.on = to;
+  tab = to; $('parts').dataset.on = to; $('parts').style.minHeight = '';
   for (const b of $('nav').children) b.dataset.to === to ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
 }
 $('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { goTab(b.dataset.to); if ($('parts').getBoundingClientRect().top < 0) $('parts').scrollIntoView() } });

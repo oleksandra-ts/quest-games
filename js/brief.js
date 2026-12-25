@@ -242,7 +242,7 @@ export function drawStep(box, b, pos, opt) {
   };
   const all = (o, qs, bad) => qs.map(q => field(o, q, bad)), name = (p, j) => named(p) || `${t('person')} ${j + 1}`;
   pos.cur = Math.min(pos.cur || 0, b.players.length - 1);
-  const people = () => h('div', {class: 'picks who', role: 'group', 'aria-label': t('steps', 2)}, b.players.map((p, j) => h('button', {type: 'button', class: 'pick', 'aria-pressed': String(j === pos.cur), onclick: () => { pos.cur = j; redraw(); box.querySelectorAll('.who .pick')[j]?.focus() }}, name(p, j))),
+  const people = () => h('div', {class: 'picks who', role: 'group', 'aria-label': t('steps', 2)}, b.players.map((p, j) => h('button', {type: 'button', class: 'pick', 'aria-pressed': String(j === pos.cur), onclick: () => { pos.cur = j; redraw(); box.querySelectorAll('.who .pick')[j]?.focus({preventScroll: true}) }}, name(p, j))),
     pos.step === 2 && b.players.length < 12 && h('button', {type: 'button', class: 'pick add', onclick: () => { b.players.push(person()); pos.cur = b.players.length - 1; if (read) pos.all = true; changed(); redraw(); box.querySelector('.two input')?.focus() }}, '+ ' + t('add')));
   const p = b.players[pos.cur], gm = () => block(t('gm'), () => b.gm === 'ext' ? t('ext') : b.players.some(x => x.id === b.gm) ? name(b.players.find(x => x.id === b.gm), b.players.findIndex(x => x.id === b.gm)) : '', [[b, 'gm']], () => { const id = 'b' + ++n; return h('div', {class: 'q'}, h('div', {class: 'lab', id}, t('gm')), h('p', {class: 'hint'}, t('gmh')), chips([...b.players.map((x, j) => [x.id, name(x, j)]), ['ext', t('ext')]], v => b.gm === v, v => b.gm = b.gm === v ? '' : v, id)) });
   let sure = 0;

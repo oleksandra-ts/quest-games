@@ -92,6 +92,13 @@ nav button[aria-current]{background:#fff;color:var(--ink);font-weight:500;box-sh
 [aria-invalid]{border-color:var(--bad)!important;background:var(--badb)!important}
 .card h3{margin:22px 0 4px;font-size:19px;font-weight:500}.grp h3{margin:0}.phs figcaption{position:absolute;inset:auto 0 0;padding:16px 10px 7px;font-size:13px;line-height:1.25;color:#fff;background:linear-gradient(transparent,#000000b0);overflow-wrap:anywhere;pointer-events:none}
 .gate .acts{flex:none}#lnk p{max-width:52ch}#mLnk{margin-top:10px}.acts.foot{margin-top:16px}
+/* анкета для чтения: вопрос, ответ, карандаш */
+.brief{position:relative}.brief .mode{margin-top:18px}.duo{display:grid;gap:24px}
+.still .grp{gap:0;padding:12px 0}.still .grp h3{margin:12px 0 4px}.still>.who{padding-top:16px}
+.ans{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr) 44px;gap:4px 20px;align-items:center;min-height:56px;padding:6px 0}.ans+.ans{border-top:1px solid var(--line)}
+.ans .ask{color:var(--mute);font-size:15px;line-height:1.4}.ans .val{overflow-wrap:anywhere;white-space:pre-line}.ans .none{color:var(--mute)}.card .ans .btn.ico{background:none;color:var(--mute)}.card .ans .btn.ico:hover{background:var(--soft);color:var(--ink)}
+.ans.on{display:block;margin:10px 0;padding:20px;border:0;border-radius:20px;background:var(--soft)}.ans.on+.ans{border:0}.ans.on .acts{margin-top:16px}.ans.on input,.ans.on textarea,.card .ans.on .btn:not(.dark){background:#fff}.ans.on .pick[aria-pressed=true]{background:#fff}.ans.on .pick:not([aria-pressed=true]){border-color:#cfcfd7}
+#rest[readonly]{color:var(--ink);background:none;border:1px solid var(--line)}#rest:not([readonly])+.btn{display:none}#restGo{margin-top:8px}
 /* страница клиента */
 .ask{max-width:860px}.ask>.top{align-items:center;margin-bottom:18px}.ask>.top b{font-weight:500}.ask .langs{background:#ffffffa8}.ask>.steps{margin:0 0 14px;padding:0;border:0}.ask>.steps .pick:not([aria-pressed=true]){background:#ffffffa8;border-color:transparent}
 .ask h1{font-size:clamp(28px,5vw,38px);font-weight:300;margin-bottom:8px}.ask .photo{display:flex;align-items:center;gap:12px;min-height:44px;margin:-10px 0;color:var(--ink);font-size:15px;cursor:pointer}.ask .photo input{width:22px;height:22px;min-height:0;flex:none;margin:0;accent-color:var(--ink)}
@@ -122,6 +129,7 @@ nav button[aria-current]{background:#fff;color:var(--ink);font-weight:500;box-sh
  nav{display:flex;overflow-x:auto;margin:0 -20px;padding:4px 20px 10px;scrollbar-width:none}nav button{flex:none;background:#ffffff80}
 }
 @media(max-width:560px){
+ .ans{grid-template-columns:minmax(0,1fr) 44px;gap:2px 12px;padding:10px 0}.ans .ask{grid-column:1;font-size:14px}.ans .val{grid-column:1}.ans .btn.ico{grid-column:2;grid-row:1/3}.ans.on{padding:16px;margin:10px -8px}
  .shell{padding-left:14px;padding-right:14px}.card{padding:20px;border-radius:26px}.login{padding:26px 22px}
  .bar{flex-wrap:wrap}.brand{flex:1 1 calc(100% - 60px)}#new{order:3}.gate{flex-wrap:wrap}.bar .btn.round{flex:none;order:1}.bar .btn:not(.round){flex:1 1 auto;padding:0 10px;font-size:15px;gap:6px}
  .tools{flex-direction:column;gap:8px}.tools select{flex:none}.try{grid-template-columns:minmax(0,1fr);row-gap:8px}.try .acts{grid-column:1;grid-row:auto}.try .acts .btn{flex:1}.langs .pick{padding:0 11px}#s-form>.top{flex-wrap:wrap}.turn .btn{flex:1;min-width:0}.gate .acts{flex:1 0 100%}

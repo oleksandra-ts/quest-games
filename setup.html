@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@300..700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/setup.css?v=20261225-2">
+<link rel="stylesheet" href="css/setup.css?v=20261225-3">
 </head>
 <body>
 <svg hidden>
@@ -99,7 +99,7 @@
         <div class="msg" id="mLnk" role="status"></div>
         <div class="picks steps" id="steps" role="group" aria-label="Разделы анкеты"></div>
         <div class="brief" id="brief"></div>
-        <div id="restBox" hidden><label for="rest">Что не попало в поля анкеты</label><textarea id="rest" rows="3" maxlength="200000"></textarea></div>
+        <div id="restBox" hidden><label for="rest">Что не попало в поля анкеты</label><textarea id="rest" rows="3" maxlength="200000" readonly></textarea><button class="btn sm" type="button" id="restGo"><svg><use href="#i-pen"/></svg>Изменить</button></div>
         <h3>Фото</h3><p id="phP" hidden>Клиент просит удалить фото после игры.</p>
         <div class="phs" id="phs"></div>
         <label class="btn sm file"><svg><use href="#i-plus"/></svg>Добавить фото<input id="ph" type="file" accept="image/*" multiple></label><div class="msg" id="mPh" role="status"></div>
@@ -146,6 +146,6 @@
   </form>
 </main>
 <script src="config.js"></script>
-<script type="module" src="js/setup.js?v=20261225-2"></script>
+<script type="module" src="js/setup.js?v=20261225-3"></script>
 </body>
 </html>

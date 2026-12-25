@@ -1,7 +1,7 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
-import {connect} from './api.js?v=20261225-2';
-import {build, readReply, isRussian} from './prompts.js?v=20261225-2';
-import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261225-2';
+import {connect} from './api.js?v=20261225-3';
+import {build, readReply, isRussian} from './prompts.js?v=20261225-3';
+import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261225-3';
 const $ = id => document.getElementById(id);
 const ERR = {brief_changed: 'Клиент только что прислал ответы. Вернись к списку и открой игру ещё раз, чтобы их не затереть', bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
@@ -207,11 +207,12 @@ function form() {
   ways();
   $('langs').replaceChildren(...LANGS.map(([id, name]) => { const b = el('button', 'pick', {ru: 'Рус', en: 'Eng', uk: 'Укр'}[id], () => { brief.lang = id; touched(); form(); $('langs').querySelector('[aria-pressed=true]').focus() }); b.title = name; b.setAttribute('aria-label', name); b.setAttribute('aria-pressed', brief.lang === id); return b }));
   const i = LANGS.findIndex(l => l[0] === brief.lang);
-  $('steps').replaceChildren(...UI.steps.map((s, n) => { const b = el('button', 'pick', s[i], () => { pos.step = n; form(); $('steps').children[n].focus() }); b.setAttribute('aria-pressed', pos.step === n); return b }));
-  drawStep($('brief'), brief, pos, {lang: brief.lang, changed: answered, noClient: true});
+  $('steps').replaceChildren(...UI.steps.map((s, n) => { const b = el('button', 'pick', s[i], () => { pos.step = n; pos.all = false; form(); $('steps').children[n].focus() }); b.setAttribute('aria-pressed', pos.step === n); return b }));
+  drawStep($('brief'), brief, pos, {lang: brief.lang, changed: answered, noClient: true, read: () => icon('pen')});
   hints();
-  $('restBox').hidden = !brief.rest; $('rest').value = brief.rest; $('phP').hidden = !brief.del; $('blank').href = 'brief.html?l=' + brief.lang; linkBox();
+  $('restBox').hidden = !brief.rest; $('rest').value = brief.rest; $('rest').readOnly = true; $('phP').hidden = !brief.del; $('blank').href = 'brief.html?l=' + brief.lang; linkBox();
 }
+$('restGo').addEventListener('click', () => { $('rest').readOnly = false; $('rest').focus() });
 $('rest').addEventListener('input', () => { brief.rest = $('rest').value });
 const briefLink = () => new URL(`brief.html?l=${brief.lang}#${cur.link}`, location.href).href;
 function linkBox() {

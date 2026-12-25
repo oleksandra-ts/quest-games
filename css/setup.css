@@ -62,7 +62,7 @@ tbody th .about{-webkit-line-clamp:1;margin:2px 0 0;font-weight:400;font-size:14
 table{width:100%;border-collapse:collapse;text-align:left}table.card{padding:8px 0;border-spacing:0;border-collapse:separate}th,td{padding:12px;border-top:1px solid var(--line);font-weight:400;overflow-wrap:break-word}thead th{white-space:nowrap}td.who{min-width:110px}#s-name .two+p{margin-top:12px}th:first-child{padding-left:28px}td:last-child{padding-right:20px;text-align:right;width:1%}
 thead th,thead td{border:0;font-size:14px;color:var(--mute);padding-top:10px;padding-bottom:10px}tbody th{font-size:18px;font-weight:500}tbody tr:hover>*{background:#fafafc}tbody tr:last-child:hover>:first-child{border-radius:0 0 0 20px}tbody tr:last-child:hover>:last-child{border-radius:0 0 20px 0}
 .view .pick{display:inline-flex;align-items:center;gap:8px}.tools .view{background:#ffffffa8}#s-play .rows{margin-top:16px}#give{margin-top:14px}#ways{margin-top:12px}.gone{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.gone p{flex:1 1 280px}
-.chip{display:inline-flex;align-items:center;gap:6px;flex:none;padding:6px 13px 6px 9px;border-radius:999px;background:var(--waitb);color:var(--wait);font-size:14px;font-weight:500;white-space:nowrap}.chip.sent{background:var(--skyb);color:var(--sky)}.chip.live{background:var(--okb);color:var(--ok)}.chip.shut{background:#ececf0;color:#4b4b54}.chip svg{width:17px;height:17px}
+.chip{display:inline-flex;align-items:center;gap:6px;flex:none;padding:6px 13px 6px 9px;border-radius:999px;background:var(--waitb);color:var(--wait);font-size:14px;font-weight:500;white-space:nowrap}.chip.work{background:#ece7fb;color:#5638ab}.chip.done{background:var(--ink);color:#fff}.chip.sent{background:var(--skyb);color:var(--sky)}.chip.live{background:var(--okb);color:var(--ok)}.chip.shut{background:#ececf0;color:#4b4b54}.chip svg{width:17px;height:17px}
 .rows{display:grid;gap:8px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:10px 10px 10px 18px;min-height:66px;border-radius:20px;background:var(--soft)}
 .row dt{color:var(--mute);font-size:13.5px}.row dd{grid-column:1;overflow-wrap:anywhere;font-weight:500;user-select:all}.row dd.none{color:var(--wait);font-size:15px;user-select:auto}.row dd.dots{color:var(--mute);letter-spacing:.18em;user-select:none}
@@ -73,7 +73,7 @@ thead th,thead td{border:0;font-size:14px;color:var(--mute);padding-top:10px;pad
 
 /* одна игра */
 .editor{display:grid;grid-template-columns:270px minmax(0,1fr);gap:32px;align-items:start}
-.editor>.side{position:sticky;top:20px}.side h1{font-size:34px;font-weight:300;margin:28px 6px 22px}
+.editor>.side{position:sticky;top:20px}.stage{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 6px 20px}.stage .btn{background:#fff}.side h1:has(+.stage:not([hidden])){margin-bottom:14px}.side h1{font-size:34px;font-weight:300;margin:28px 6px 22px}
 nav{display:grid;gap:4px}nav a{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 18px;border-radius:999px;color:#4b4b54;text-decoration:none;white-space:nowrap}nav a:hover{background:#ffffff80}
 nav a[aria-current]{background:#fff;color:var(--ink);font-weight:500;box-shadow:var(--sh)}
 .parts{display:grid;gap:14px}.parts .card{scroll-margin-top:20px}.parts h2{font-size:25px;margin-bottom:6px}.parts .top{align-items:center}.parts label+input+p,#welBox p{margin-top:8px;font-size:14px}

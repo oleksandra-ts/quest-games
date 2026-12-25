@@ -119,4 +119,11 @@ await test('перебор паролей останавливается, даж
   ip = '6.6.6.6'; const r = await Promise.all(Array.from({length: 40}, (_, i) => login('one', 'перебор-' + i)));
   assert.equal(r.filter(x => x.error === 'bad').length, 15); assert.equal((await login('one', 'выдра на самокате 5')).error, 'wait');
   ip = '7.7.7.7'; assert.equal((await login('one', 'выдра на самокате 5')).ok, true) });
+await test('сыгранная игра считается один раз, проверка автора не считается', async () => {
+  const plays = async () => (await ok('quest_author_list', {p_key})).find(g => g.id === 'two').plays, go = (p_token, at, max = at) => ok('quest_host_set', {p_token, p_patch: {loc: {at, max}}});
+  const h = (await login('two', 'жираф-в-лифте-44')).token, copy = (await ok('quest_author_open', {p_key, p_game: 'two', p_role: 'host'})).token;
+  await go(h, 0); const was = await plays(); await go(copy, 2); assert.equal(await plays(), was);
+  await go(h, 1); assert.equal(await plays(), was); await go(h, 2); await go(h, 1, 2); await go(h, 2); assert.equal(await plays(), was + 1);
+  await go(h, 0); await go(h, 2); assert.equal(await plays(), was + 1);
+  await pool.query("update quest.games set played_at = now() - interval '1 day' where id = 'two'"); await go(h, 0); await go(h, 2); assert.equal(await plays(), was + 2) });
 await pool.end(); console.log('Всё в порядке');

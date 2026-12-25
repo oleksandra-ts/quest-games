@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@300..700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/setup.css?v=20261225-1">
+<link rel="stylesheet" href="css/setup.css?v=20261225-2">
 </head>
 <body>
 <svg hidden>
@@ -59,45 +59,42 @@
       <button class="btn round" id="out" type="button" aria-label="Выйти" title="Выйти"><svg><use href="#i-out"/></svg></button>
     </header>
     <div class="stats" id="stats" role="group" aria-label="Какие игры показать"></div>
-    <div class="tools"><label class="find"><svg><use href="#i-search"/></svg><input id="q" type="search" placeholder="Игра, клиент, телефон, почта" aria-label="Найти игру или клиента" autocomplete="off"></label>
+    <div class="tools"><label class="find"><svg><use href="#i-search"/></svg><input id="q" type="search" placeholder="Найти игру или клиента" aria-label="Найти игру или клиента" autocomplete="off"></label>
       <select id="byCl" aria-label="Клиент"></select>
       <div class="picks langs view" id="view" role="group" aria-label="Вид списка"><button class="pick" type="button" data-view="tiles"><svg><use href="#i-tiles"/></svg>Плитка</button><button class="pick" type="button" data-view="table"><svg><use href="#i-rows"/></svg>Таблица</button></div></div>
     <div class="msg" id="mList" role="status"></div>
     <div class="games" id="games"></div>
   </div>
 
-  <form id="form" class="editor" hidden>
+  <form id="form" class="editor" novalidate hidden>
     <aside class="side">
       <button class="btn" type="button" id="back"><svg><use href="#i-back"/></svg><span>К списку игр</span></button>
       <h1 id="formT" tabindex="-1"></h1>
       <div class="stage" id="stage" hidden></div><div class="msg" id="mStage" role="status"></div>
       <nav id="nav" aria-label="Разделы">
-        <a href="#s-play"><svg><use href="#i-die"/></svg>Игра</a>
-        <a href="#s-name"><svg><use href="#i-tag"/></svg>Название и описание</a>
-        <a href="#s-client"><svg><use href="#i-user"/></svg>Клиент</a>
-        <a href="#s-form"><svg><use href="#i-text"/></svg>Анкета</a>
-        <a href="#s-art"><svg><use href="#i-pic"/></svg>Картинки</a>
-        <a href="#s-file"><svg><use href="#i-box"/></svg>Файл игры</a>
-        <a href="#pws"><svg><use href="#i-lock"/></svg>Пароли</a>
+        <button type="button" data-to="main"><svg><use href="#i-die"/></svg>Обзор</button>
+        <button type="button" data-to="form"><svg><use href="#i-text"/></svg>Анкета</button>
+        <button type="button" data-to="art"><svg><use href="#i-pic"/></svg>Картинки</button>
+        <button type="button" data-to="file"><svg><use href="#i-lock"/></svg>Файл и доступ</button>
       </nav>
     </aside>
-    <div class="parts">
-      <section class="card" id="s-play" hidden><div class="top"><h2>Игра</h2><button class="btn sm" id="eye" type="button" aria-pressed="false"><svg><use href="#i-eye"/></svg><span>Показать пароли</span></button></div>
+    <div class="parts" id="parts">
+      <section class="card" id="s-play" data-tab="main" hidden><div class="top"><h2>Игра</h2><button class="btn sm" id="eye" type="button" aria-pressed="false"><svg><use href="#i-eye"/></svg><span>Показать пароли</span></button></div>
         <dl class="rows" id="play"></dl><div class="msg" id="mPlay" role="status"></div>
         <button class="btn dark" type="button" id="give"><svg><use href="#i-copy"/></svg><span>Скопировать для игроков</span></button>
       </section>
-      <section class="card" id="s-name"><h2>Название и описание</h2>
+      <section class="card" id="s-name" data-tab="main"><h2>Название и описание</h2>
         <label for="ttl">Как называется игра</label><input id="ttl" autocomplete="off" maxlength="200" required>
         <label for="gid">Имя для ссылки: латиница, цифры, дефис</label><input id="gid" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" required><p id="gidP">После сохранения его уже не поменять.</p>
         <label for="cAbout">Короткое описание для карточки</label><textarea id="cAbout" rows="2" maxlength="300"></textarea>
         <div class="two"><div><label for="cStyle">Стиль игры</label><input id="cStyle" autocomplete="off" maxlength="80"></div><div><label for="cCount">Сколько игроков вместе с ведущим</label><input id="cCount" type="number" inputmode="numeric" min="1" max="99"></div></div>
         <p>Пустые поля заполнятся из анкеты сами.</p>
       </section>
-      <section class="card" id="s-client"><h2>Клиент</h2>
+      <section class="card" id="s-client" data-tab="main" tabindex="-1"><h2>Клиент</h2>
         <p>Имя и хотя бы один контакт. Если игра для себя, оставь пустым.</p>
         <div class="two" id="cli"></div><div class="ways" id="ways"></div><datalist id="cliAll"></datalist>
       </section>
-      <section class="card" id="s-form"><div class="top"><h2>Анкета</h2><div class="picks langs" id="langs" role="group" aria-label="Язык анкеты"></div></div>
+      <section class="card" id="s-form" data-tab="form"><div class="top"><h2>Анкета</h2><div class="picks langs" id="langs" role="group" aria-label="Язык анкеты"></div></div>
         <div class="gate" id="lnk"><div><b id="lnkT"></b><p id="lnkP"></p></div><div class="acts"><button class="btn sm dark" type="button" id="lnkGo"><svg><use href="#i-copy"/></svg><span></span></button><button class="btn sm" type="button" id="lnkOff">Закрыть ссылку</button></div></div>
         <div class="msg" id="mLnk" role="status"></div>
         <div class="picks steps" id="steps" role="group" aria-label="Разделы анкеты"></div>
@@ -105,7 +102,7 @@
         <div id="restBox" hidden><label for="rest">Что не попало в поля анкеты</label><textarea id="rest" rows="3" maxlength="200000"></textarea></div>
         <h3>Фото</h3><p id="phP" hidden>Клиент просит удалить фото после игры.</p>
         <div class="phs" id="phs"></div>
-        <input id="ph" type="file" accept="image/*" multiple aria-label="Добавить фото"><div class="msg" id="mPh" role="status"></div>
+        <label class="btn sm file"><svg><use href="#i-plus"/></svg>Добавить фото<input id="ph" type="file" accept="image/*" multiple></label><div class="msg" id="mPh" role="status"></div>
         <details class="fold"><summary>Вставить ответы текстом</summary>
           <p>Для ответов из прежнего опросника. Вставь весь текст, и он разложится по полям вместо того, что в них сейчас.</p>
           <label for="ans">Ответы</label><textarea id="ans" rows="5" maxlength="200000"></textarea>
@@ -113,7 +110,7 @@
         </details>
         <div class="acts foot"><button class="btn sm" type="button" id="ansCopy"><svg><use href="#i-copy"/></svg><span>Скопировать текстом</span></button><a class="btn sm" id="blank" target="_blank" rel="noopener"><svg><use href="#i-open"/></svg>Пустая анкета глазами клиента</a></div>
       </section>
-      <section class="card" id="s-art"><div class="top"><h2>Картинки</h2><button class="btn sm" type="button" id="artAll"><svg><use href="#i-copy"/></svg><span>Скопировать все</span></button></div>
+      <section class="card" id="s-art" data-tab="art"><div class="top"><h2>Картинки</h2><button class="btn sm" type="button" id="artAll"><svg><use href="#i-copy"/></svg><span>Скопировать все</span></button></div>
         <p id="artP">Промпты для Magnific собираются из анкеты и файла игры, всегда на английском. Описания можно писать на русском.</p>
         <div id="artBox" hidden>
           <div class="two"><div><label for="world">Мир</label><select id="world"></select></div>
@@ -129,12 +126,12 @@
           <div class="addp"><label for="who">Добавить персонажа</label><div><input id="who" autocomplete="off" maxlength="80" placeholder="Кто это"><button class="btn sm" type="button" id="whoGo"><svg><use href="#i-plus"/></svg>Добавить</button></div></div>
         </div>
       </section>
-      <section class="card" id="s-file"><h2>Файл игры</h2>
+      <section class="card" id="s-file" data-tab="file"><h2>Файл игры</h2>
         <p id="fileP"></p>
-        <input id="file" type="file" accept=".json,application/json" aria-label="Файл игры"><div class="msg" id="mFile" role="status"></div>
+        <label class="btn sm file"><svg><use href="#i-box"/></svg>Выбрать файл игры<input id="file" type="file" accept=".json,application/json"></label><div class="msg" id="mFile" role="status"></div>
         <div id="welBox" hidden><label for="wel">Приветствие на первом экране</label><textarea id="wel" rows="4" maxlength="240"></textarea><p>Название и приветствие видны до пароля, поэтому без имён и подсказок.</p></div>
       </section>
-      <section class="card" id="pws" hidden><h2 id="pwT">Пароли</h2>
+      <section class="card" id="pws" data-tab="file" hidden><h2 id="pwT">Пароли</h2>
         <p id="pwP"></p>
         <div class="two">
           <div><label for="pp">Для игроков</label><input id="pp" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"><button class="btn sm" type="button" data-gen="pp">Придумать</button></div>
@@ -143,12 +140,12 @@
         <div class="gate" id="gate" hidden><div><b id="gateT"></b><p id="gateP"></p></div><button class="btn sm" type="button" id="gateGo"></button></div>
         <div class="msg" id="mGate" role="status"></div>
       </section>
-      <section class="card gone" id="s-del" hidden><p>Игра удалится вместе с анкетой, фото и паролями. Вернуть её нельзя.</p><button class="btn sm" type="button" id="del"><svg><use href="#i-bin"/></svg><span>Удалить игру</span></button><div class="msg" id="mDel" role="status"></div></section>
-      <div class="save"><div class="msg" id="mGo" role="status"></div><button class="btn dark" id="go">Сохранить</button></div>
+      <section class="card gone" id="s-del" data-tab="main" hidden><p>Игра удалится вместе с анкетой, фото и паролями. Вернуть её нельзя.</p><button class="btn sm" type="button" id="del"><svg><use href="#i-bin"/></svg><span>Удалить игру</span></button><div class="msg" id="mDel" role="status"></div></section>
+      <div class="save" id="save"><div class="msg" id="mGo" role="status"></div><span class="left">Есть несохранённые изменения</span><button class="btn dark" id="go">Сохранить</button></div>
     </div>
   </form>
 </main>
 <script src="config.js"></script>
-<script type="module" src="js/setup.js?v=20261225-1"></script>
+<script type="module" src="js/setup.js?v=20261225-2"></script>
 </body>
 </html>

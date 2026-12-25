@@ -1,12 +1,12 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
-import {connect} from './api.js?v=20261225-1';
-import {build, readReply, isRussian} from './prompts.js?v=20261225-1';
-import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261225-1';
+import {connect} from './api.js?v=20261225-2';
+import {build, readReply, isRussian} from './prompts.js?v=20261225-2';
+import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261225-2';
 const $ = id => document.getElementById(id);
 const ERR = {brief_changed: 'Клиент только что прислал ответы. Вернись к списку и открой игру ещё раз, чтобы их не затереть', bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
 const say = (id, t, ok) => { $(id).textContent = t; $(id).className = 'msg ' + (ok === true ? 'ok' : ok === false ? 'fa' : '') };
-let db, pack = null, games = [], cur = null, dirty = false, added = [], removed = [], seen = false, only = 'all', view = 'tiles';
+let db, pack = null, games = [], cur = null, dirty = false, tab = 'main', added = [], removed = [], seen = false, only = 'all', view = 'tiles';
 try { if (localStorage.getItem('quest-view') === 'table') view = 'table' } catch {}
 const author = (fn, args, ms) => db.rpc('quest_author_' + fn, {p_key: $('key').value.trim(), ...args}, ms);
 
@@ -18,7 +18,7 @@ try { db = connect(window.QUEST) } catch (e) {
 const WORDS = 'amber apple arrow autumn badge bagel banjo basil beach beaver berry birch biscuit blanket bloom bottle breeze bridge brook bubble bucket button cabin cactus camel candle canoe carrot castle cedar cello cherry circus cloud clover cocoa comet cookie copper coral cotton cricket crystal cupcake daisy dolphin domino donkey drum eagle echo ember falcon feather fern fiddle firefly flute forest fossil fountain fox galaxy garden ginger glacier globe guitar hammer harbor hazel hedgehog helmet honey igloo island ivory jacket jasmine jelly jungle kayak kettle kitten koala ladder lagoon lantern lemon lighthouse lilac lizard llama magnet mango maple marble meadow melon mirror mitten monkey muffin nectar noodle nutmeg oasis ocean olive orbit orchid otter owl paddle panda paper parrot peach pebble pencil penguin pepper piano pickle pillow planet pocket pony popcorn potato puddle pumpkin puzzle quilt rabbit raccoon radio rainbow raven ribbon river robin rocket saddle sailor scarf seashell shadow silver sketch snail sparrow spoon squirrel sunset swan teapot thunder tiger toffee tulip tunnel turtle umbrella valley vanilla velvet violet waffle walnut whale whistle willow window yogurt zebra'.split(' ');
 const rnd = n => { const a = new Uint32Array(1), top = Math.floor(2 ** 32 / n) * n; do crypto.getRandomValues(a); while (a[0] >= top); return a[0] % n };
 const invent = () => [WORDS[rnd(WORDS.length)], WORDS[rnd(WORDS.length)], WORDS[rnd(WORDS.length)], 10 + rnd(90)].join('-');
-document.querySelectorAll('[data-gen]').forEach(b => b.addEventListener('click', () => { $(b.dataset.gen).value = invent(); dirty = true; say('mGo', '') }));
+document.querySelectorAll('[data-gen]').forEach(b => b.addEventListener('click', () => { $(b.dataset.gen).value = invent(); soil(true); say('mGo', '') }));
 
 const el = (tag, cls, text, on) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; if (on) { e.type = 'button'; e.addEventListener('click', on) } return e };
 const icon = name => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-' + name); s.setAttribute('aria-hidden', 'true'); s.append(u); return s };
@@ -72,7 +72,7 @@ function table(found) {
 const times = n => n + (n % 10 > 1 && n % 10 < 5 && (n % 100 < 11 || n % 100 > 14) ? ' раза' : ' раз');
 /* Всё для игры и проверки: ссылка, пароли, вход без паролей */
 function access() {
-  const g = cur; $('s-play').hidden = $('nav').firstElementChild.hidden = !g?.live; if (!g?.live) return;
+  const g = cur; $('s-play').hidden = !g?.live; if (!g?.live) return;
   const url = link(g.id), a = el('a', '', url.replace(/^https?:\/\//, '')), dd = el('dd', '', ''), none = 'pp' in g ? 'Ещё не сохранён. Впиши его ниже, в «Сменить пароли»' : 'Сначала обнови базу в Supabase';
   a.href = url; a.target = '_blank'; a.rel = 'noopener'; dd.append(a);
   const go = row('Проверить игру', el('dd', 'sub', 'Откроется копия, ход игры не изменится'), ...[['host', 'Ведущим'], ['player', 'Игроком']].map(([r, t]) => el('button', 'btn sm', t, e => check(e.currentTarget, g, r)))); go.classList.add('try');
@@ -85,7 +85,7 @@ const calm = () => { delete $('del').dataset.sure; $('del').className = 'btn sm'
 $('del').addEventListener('click', async () => {
   if (!$('del').dataset.sure) { $('del').dataset.sure = 1; $('del').className = 'btn sm bad'; $('del').querySelector('span').textContent = 'Точно удалить вместе с анкетой?'; setTimeout(calm, 4000); return }
   const t = cur.title; $('del').disabled = true;
-  try { await author('delete', {p_game: cur.id}); dirty = false; await list(); show('list'); history.back(); say('mList', `«${t}»: удалено`, true) } catch (e) { say('mDel', text(e), false) } finally { $('del').disabled = false; calm() }
+  try { await author('delete', {p_game: cur.id}); soil(false); await list(); show('list'); history.back(); say('mList', `«${t}»: удалено`, true) } catch (e) { say('mDel', text(e), false) } finally { $('del').disabled = false; calm() }
 });
 /* контакт сразу открывает письмо, звонок или чат */
 function way(k, name, v) {
@@ -117,7 +117,7 @@ function people() {
   return all.sort((a, b) => (a.client.name || '').localeCompare(b.client.name || '', 'ru'));
 }
 /* сводка сверху работает как отбор */
-const KINDS = [['all', 'Все игры', 'die', () => true], ['live', 'Можно играть', 'check', g => g.live && !g.closed && !isDone(g)], ['draft', 'Готовятся', 'pen', g => !g.live]];
+const KINDS = [['all', 'Все игры', 'die', () => true], ['live', 'Можно играть', 'check', g => g.live && !g.closed && !isDone(g)], ['draft', 'Готовятся', 'pen', g => !g.live], ['done', 'Сыграны', 'star', isDone]];
 function draw() {
   $('stats').replaceChildren(...KINDS.map(([id, name, pic, is]) => {
     const b = el('button', 'stat', '', () => { only = id; draw(); $('stats').querySelector('[aria-pressed=true]').focus() }), i = el('i', '', '');
@@ -133,7 +133,11 @@ function draw() {
   const found = games.filter(g => is(g) && (!cl || (ids ? ids.has(g.id) : !keysOf(g.b.client).length)) && (!q || g.find.includes(q) || tel && digits(g)));
   $('games').className = view === 'table' && found.length ? '' : 'games';
   for (const b of $('view').children) b.setAttribute('aria-pressed', b.dataset.view === view);
-  $('games').replaceChildren(...found.length ? view === 'table' ? [table(found)] : found.map(card) : [el('p', 'empty', games.length ? 'Здесь ничего нет. Выбери «Все игры» и «Все клиенты» или измени поиск.' : 'Игр пока нет. Нажми «Новая игра», чтобы сохранить первую анкету.')]);
+  $('games').replaceChildren(...found.length ? view === 'table' ? [table(found)] : found.map(card) : [none()]);
+}
+function none() {
+  const box = el('div', 'empty', ''); box.append(el('p', '', games.length ? 'По этому отбору игр нет' : 'Игр пока нет. Начни с имени клиента: анкету можно отправить потом.'));
+  box.append(games.length ? button('', 'back', 'Показать все игры', () => { only = 'all'; $('q').value = $('byCl').value = ''; draw(); $('q').focus() }) : button('', 'plus', 'Новая игра', () => edit(null))); return box;
 }
 async function list() {
   games = await author('list'); say('mList', '');
@@ -144,6 +148,8 @@ $('byCl').addEventListener('change', draw);
 /* плитка или таблица: выбор помнит этот браузер */
 for (const b of $('view').children) b.addEventListener('click', () => { view = b.dataset.view; try { localStorage.setItem('quest-view', view) } catch {} draw() });
 $('q').addEventListener('input', draw);
+/* кнопка «Сохранить» появляется, когда есть что сохранять */
+function soil(v) { dirty = v; $('save').hidden = !v && !!cur; $('save').classList.toggle('dirty', v) }
 const show = id => { for (const x of ['auth', 'list', 'form']) $(x).hidden = x !== id; scrollTo(0, 0) };
 /* пароли скрыты, чтобы не попали на снимок экрана; копировать можно и так */
 $('eye').addEventListener('click', () => { seen = !seen; $('eye').querySelector('span').textContent = seen ? 'Скрыть пароли' : 'Показать пароли'; $('eye').setAttribute('aria-pressed', seen); access() });
@@ -160,13 +166,13 @@ function parts() {
   $('fileP').textContent = cur?.live ? 'Игра уже загружена. Файл нужен, только чтобы её обновить.' : 'Когда игра собрана, выбери её файл. До этого можно сохранить черновик с анкетой.';
   $('gate').hidden = !cur?.live;
   if (cur?.live) { $('gateT').textContent = cur.closed ? 'Доступ закрыт' : 'Игра открыта по паролю'; $('gateP').textContent = cur.closed ? 'Ссылка и пароли никого не пускают.' : 'После праздника закрой доступ: все устройства выйдут, и старая ссылка перестанет работать.'; $('gateGo').textContent = cur.closed ? 'Открыть снова' : 'Закрыть доступ' }
-  $('welBox').hidden = !pack && !cur?.live; $('pws').hidden = !(pack || cur?.live); $('nav').lastElementChild.hidden = $('pws').hidden;
+  $('welBox').hidden = !pack && !cur?.live; $('pws').hidden = !(pack || cur?.live);
   $('pwP').textContent = 'На английском, не короче 8 знаков. Большие и маленькие буквы не различаются.' + (cur?.live ? ' Пустое поле оставит прежний пароль.' : '');
 }
 function thumb(name, src) {
   const fig = el('figure', '', ''), a = document.createElement('a'), img = new Image(), x = el('button', 'x', '×', () => {
     if (added.some(p => p.name === name)) added = added.filter(p => p.name !== name); else removed.push(name);
-    dirty = true; fig.remove();
+    soil(true); fig.remove();
   });
   const cap = name.replace(/^\d+-\d+-/, '').replace(/\.jpg$/, ''); if (cap) fig.append(el('figcaption', '', cap));
   x.setAttribute('aria-label', 'Убрать фото: ' + cap); img.alt = 'Фото из анкеты'; a.append(img); fig.prepend(a, x); $('phs').append(fig);
@@ -177,7 +183,7 @@ function edit(g) {
   $('form').reset(); $('ttl').value = g?.title || ''; $('gid').value = g?.id || ''; brief = briefOf(g); pos = {step: 0, cur: 0}; $('wel').value = g?.welcome || ''; $('phs').replaceChildren();
   delete $('gid').dataset.own; for (const m of ['mFile', 'mPh', 'mGo']) say(m, '');
   say('mReply', ''); say('mGate', ''); say('mTr', ''); say('mPlay', ''); say('mDel', ''); say('mStage', ''); calm(); made = null; own = structuredClone(g?.art || {}); src = null; $('artBox').hidden = true; loadArt(g);
-  say('mLnk', ''); say('mAns', ''); form(); parts(); dirty = false; if (!history.state?.game) history.pushState({game: 1}, ''); show('form'); $('formT').focus({preventScroll: true}); mark();
+  say('mLnk', ''); say('mAns', ''); form(); parts(); soil(false); if (!history.state?.game) history.pushState({game: 1}, ''); show('form'); $('formT').focus({preventScroll: true}); goTab('main');
   for (const name of g?.photos || []) {
     const set = thumb(name);
     author('photo', {p_game: g.id, p_name: name}, 30000).then(f => f && set(`data:${f.mime};base64,${f.data.replace(/\s/g, '')}`)).catch(() => say('mPh', 'Не все фото загрузились. Открой игру ещё раз.', false));
@@ -210,7 +216,7 @@ $('rest').addEventListener('input', () => { brief.rest = $('rest').value });
 const briefLink = () => new URL(`brief.html?l=${brief.lang}#${cur.link}`, location.href).href;
 function linkBox() {
   const [t, p, go] = !cur ? ['Ссылка для клиента', 'Сохрани игру, и здесь появится личная ссылка на анкету.', ''] : cur.sent ? ['Ответы пришли ' + day(cur.sent), 'Ссылка больше не работает. Если открыть её снова, новые ответы клиента заменят всё, что сейчас в анкете.', 'Открыть снова'] : cur.link ? ['Ждём ответы клиента', 'Клиент заполнит анкету по ссылке, и ответы появятся здесь. Язык ссылки: ' + LANGS.find(l => l[0] === brief.lang)[1] + '.', 'Скопировать ссылку'] : ['Ссылка для клиента', 'Клиент заполнит анкету сам, на выбранном языке. Увидеть чужие ответы по ссылке нельзя.', 'Создать ссылку'];
-  $('lnkT').textContent = t; $('lnkP').textContent = p; $('lnkGo').hidden = !go; $('lnkGo').querySelector('span').textContent = go; delete $('lnkGo').was; $('lnkGo').querySelector('svg').style.display = cur?.link && !cur.sent ? '' : 'none'; $('lnkOff').hidden = !cur?.link || !!cur.sent;
+  $('lnkT').textContent = t; $('lnkP').textContent = p; $('lnkGo').hidden = !go; $('lnkGo').classList.toggle('dark', !cur?.sent); $('lnkGo').querySelector('span').textContent = go; delete $('lnkGo').was; $('lnkGo').querySelector('svg').style.display = cur?.link && !cur.sent ? '' : 'none'; $('lnkOff').hidden = !cur?.link || !!cur.sent;
 }
 async function setLink(p_on) {
   const g = cur; $('lnkGo').disabled = $('lnkOff').disabled = true; say('mLnk', '');
@@ -223,15 +229,14 @@ $('ansGo').addEventListener('click', () => {
   if (!b) { say('mAns', 'Не вижу ответов опросника. Скопируй текст целиком, вместе с заголовками.', false); return }
   brief = {...b, lang: brief.lang, client: {...brief.client, ...b.client}}; pos = {step: 0, cur: 0}; $('ans').value = ''; form(); answered(); say('mAns', `Готово, участников: ${b.players.length}` + (b.rest ? '. Остаток лежит в поле «Что не попало в поля анкеты».' : ''), true);
 });
-/* меню разделов: прокрутка без записи в историю, чтобы «Назад» вёл к списку */
-const tabs = [...$('nav').children], target = a => $(a.hash.slice(1));
-$('nav').addEventListener('click', e => { const a = e.target.closest('a'); if (a) { e.preventDefault(); target(a).scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}) } });
-function mark() {
-  if ($('form').hidden) return;
-  const on = tabs.filter(a => !a.hidden), end = innerHeight + scrollY >= document.documentElement.scrollHeight - 4 && scrollY > 0;
-  const now = end ? on.at(-1) : on.findLast(a => target(a).getBoundingClientRect().top < 160) || on[0];
-  for (const a of tabs) a === now ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current');
+/* разделы страницы: виден один, выбор не пишется в историю, чтобы «Назад» вёл к списку */
+function goTab(to) {
+  tab = to; $('parts').dataset.on = to;
+  for (const b of $('nav').children) b.dataset.to === to ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
 }
+$('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { goTab(b.dataset.to); if ($('parts').getBoundingClientRect().top < 0) $('parts').scrollIntoView() } });
+/* ошибка в другом разделе: открываем его и ставим курсор в нужное поле */
+const lead = id => { goTab($(id).closest('[data-tab]').dataset.tab); $(id).focus({preventScroll: true}); $(id).scrollIntoView({block: 'center'}) };
 /* ---------- картинки ---------- */
 let own = {}, src = null, made = null;
 async function loadArt(g) {
@@ -239,7 +244,7 @@ async function loadArt(g) {
   try { const d = await author('art', {p_game: g?.id || ''}, 20000); if (mine !== own) return; src = d } catch { if (mine === own) $('artP').textContent = 'Промпты пока недоступны: обнови базу в Supabase.'; return }
   if (!src.kit) { $('artP').textContent = 'В базе ещё нет шаблонов промптов: запусти личный текст установки из проекта.'; return }
   $('artP').textContent = 'Промпты для Magnific собираются из анкеты и файла игры, всегда на английском. Описания можно писать на русском.';
-  $('world').replaceChildren(...src.kit.worlds.map(w => new Option(w.name, w.id))); arts(); $('artBox').hidden = false; mark();
+  $('world').replaceChildren(...src.kit.worlds.map(w => new Option(w.name, w.id))); arts(); $('artBox').hidden = false;
 }
 const remake = () => { made = build(src.kit, own, forArt(brief), pack || src.pack); trBox(); return made };
 const shown = it => it.prompt || (it.need.length ? 'Промпт появится здесь после перевода описания на английский.' : 'Сначала добавь описание.');
@@ -285,7 +290,7 @@ async function copyPrompt(btn, items, value) {
   if (value()) copy(btn, value());
 }
 $('trGo').addEventListener('click', translate);
-const touched = () => { dirty = true; say('mGo', '') };
+const touched = () => { soil(true); say('mGo', '') };
 function arts() {
   if (!src?.kit) return;
   const open = new Set([...$('arts').querySelectorAll('pre')].map(p => p.dataset.key));
@@ -334,13 +339,12 @@ $('gateGo').addEventListener('click', async () => {
   $('gateGo').disabled = true;
   try { await author('close', {p_game: cur.id, p_closed: !cur.closed}); cur.closed = !cur.closed; parts(); say('mGate', cur.closed ? 'Доступ закрыт на всех устройствах' : 'Игра снова открыта', true) } catch (e) { say('mGate', text(e), false) } finally { $('gateGo').disabled = false }
 });
-const leave = () => { dirty = false; $('key').value = ''; location.reload() };
+const leave = () => { soil(false); $('key').value = ''; location.reload() };
 $('out').addEventListener('click', leave);
 /* полчаса без действий, и страница запирается; несохранённые правки не трогаем */
 let last = Date.now(); for (const t of ['pointerdown', 'keydown', 'scroll']) addEventListener(t, () => { last = Date.now() }, {passive: true, capture: true});
 setInterval(() => { if ($('auth').hidden && !dirty && !$('go').disabled && Date.now() - last > 18e5) leave() }, 30000);
 
-addEventListener('scroll', mark, {passive: true}); addEventListener('resize', mark);
 /* «К списку» и кнопка «Назад» в браузере работают одинаково; с несохранёнными правками нужно второе нажатие */
 const unsure = () => { delete $('back').dataset.sure; $('back').querySelector('span').textContent = 'К списку игр' };
 $('back').addEventListener('click', () => history.back());
@@ -350,10 +354,10 @@ addEventListener('popstate', () => {
     history.pushState({game: 1}, ''); if ($('go').disabled) return;
     $('back').dataset.sure = 1; $('back').querySelector('span').textContent = 'Выйти без сохранения?'; setTimeout(unsure, 4000); return;
   }
-  unsure(); dirty = false; show('list'); list().catch(e => say('mList', text(e), false));
+  unsure(); soil(false); show('list'); list().catch(e => say('mList', text(e), false));
 });
 addEventListener('beforeunload', e => { if (dirty) e.preventDefault() });
-$('form').addEventListener('input', () => { dirty = true; say('mGo', '') });
+$('form').addEventListener('input', () => { soil(true); say('mGo', '') });
 
 const ABC = {а: 'a', б: 'b', в: 'v', г: 'g', ґ: 'g', д: 'd', е: 'e', ё: 'e', є: 'ye', ж: 'zh', з: 'z', и: 'i', і: 'i', ї: 'yi', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ы: 'y', э: 'e', ю: 'yu', я: 'ya', ъ: '', ь: ''};
 const slug = s => [...s.toLowerCase()].map(c => ABC[c] ?? c).join('').replace(/[^a-z0-9]+/g, '-').slice(0, 40).replace(/^-+|-+$/g, '');
@@ -364,7 +368,7 @@ $('ansCopy').addEventListener('click', () => copy($('ansCopy'), toText(brief)));
 $('ph').addEventListener('change', async () => {
   const bad = []; say('mPh', 'Готовлю фото…');
   for (const f of $('ph').files) {
-    try { const src = await shrink(f), name = `${Date.now()}-${rnd(1e6)}-${f.name.replace(/\.[^.]*$/, '').slice(0, 80)}.jpg`; added.push({name, src}); thumb(name, src); dirty = true } catch { bad.push(f.name) }
+    try { const src = await shrink(f), name = `${Date.now()}-${rnd(1e6)}-${f.name.replace(/\.[^.]*$/, '').slice(0, 80)}.jpg`; added.push({name, src}); thumb(name, src); soil(true) } catch { bad.push(f.name) }
   }
   $('ph').value = ''; say('mPh', bad.length ? 'Браузер не смог прочитать: ' + bad.join(', ') + '. Сохрани фото в JPG' : '', bad.length ? false : undefined);
 });
@@ -376,14 +380,25 @@ $('file').addEventListener('change', async () => {
     pack = p; if (!cur?.live) $('wel').value = p.player.welcome || ''; if (!$('ttl').value) $('ttl').value = p.player.title || ''; if (!cur && !$('gid').dataset.own && p.id) $('gid').value = p.id;
     say('mFile', `${p.player.title}: героев ${p.player.heroes.length}, картинок ${p.files.length}`, true);
   } catch { say('mFile', ERR.bad_pack, false) }
-  parts(); arts(); mark();
+  parts(); arts();
 });
+let bye = 0;
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
   if ($('go').disabled) return;
   const p_game = $('gid').value.trim().toLowerCase(), p_title = $('ttl').value.trim(), pwOn = !$('pws').hidden, pp = pwOn ? $('pp').value.trim() : '', hp = pwOn ? $('hp').value.trim() : '';
-  const bad = $('file').files[0] && !pack ? ERR.bad_pack : !cur && games.some(g => g.id === p_game) ? 'Игра с таким именем для ссылки уже есть' : ![pp, hp].every(p => /^[\x20-\x7e]*$/.test(p)) ? ERR.latin_password : pack && !cur?.live && !(pp && hp) ? ERR.need_passwords : [pp, hp].some(p => p && p.length < 8) ? ERR.short_password : Object.keys(brief.client).length && !(brief.client.name?.trim() && contacts(brief.client).length) ? 'Клиенту нужны имя и хотя бы один контакт: почта, телефон, Viber или Telegram' : '';
-  if (bad) { say('mGo', bad, false); return }
+  const who = brief.client, bad = [
+    [!p_title, 'Впиши название игры, хотя бы временное', 'ttl'],
+    [!/^[a-z0-9][a-z0-9-]{1,39}$/.test(p_game), 'Имя для ссылки: от 2 знаков, только латиница, цифры и дефис', 'gid'],
+    [!cur && games.some(g => g.id === p_game), 'Игра с таким именем для ссылки уже есть', 'gid'],
+    [!$('cCount').checkValidity(), 'Игроков может быть от 1 до 99', 'cCount'],
+    [Object.keys(who).length && !(who.name?.trim() && contacts(who).length), 'Клиенту нужны имя и хотя бы один контакт: почта, телефон, Viber или Telegram', 's-client'],
+    [$('file').files[0] && !pack, ERR.bad_pack, 'file'],
+    [![pp, hp].every(p => /^[\x20-\x7e]*$/.test(p)), ERR.latin_password, 'pp'],
+    [pack && !cur?.live && !(pp && hp), ERR.need_passwords, pp ? 'hp' : 'pp'],
+    [[pp, hp].some(p => p && p.length < 8), ERR.short_password, pp && pp.length < 8 ? 'pp' : 'hp'],
+  ].find(x => x[0]);
+  if (bad) { say('mGo', bad[1], false); $('save').hidden = false; lead(bad[2]); return }
   if (pack) pack.player.welcome = $('wel').value.trim();
   $('go').disabled = true;
   try {
@@ -398,6 +413,10 @@ $('form').addEventListener('submit', async e => {
       say('mGo', `Загружаю картинки: ${i + 1} из ${pack.files.length}`);
       await author('file', {p_game, p_name: f.name, p_mime: f.mime, p_data: f.data}, 120000);
     }
-    dirty = false; await list(); show('list'); history.back(); say('mList', `«${p_title}»: сохранено`, true);
+    await list(); const was = pack;
+    /* остаёмся на странице: можно сразу продолжить */
+    cur = games.find(g => g.id === p_game); own = structuredClone(cur.art || {}); pack = null; for (const id of ['file', 'pp', 'hp']) $(id).value = ''; say('mFile', '');
+    parts(); linkBox(); soil(false); $('save').hidden = false; say('mGo', 'Сохранено', true); clearTimeout(bye); bye = setTimeout(() => { if (!dirty) { say('mGo', ''); $('save').hidden = true } }, 4000);
+    if (was) loadArt(cur);
   } catch (err) { say('mGo', text(err), false) } finally { $('go').disabled = false }
 });

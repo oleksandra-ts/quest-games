@@ -1,7 +1,7 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
-import {connect} from './api.js?v=20261226-4';
-import {build, readReply, isRussian} from './prompts.js?v=20261226-4';
-import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261226-4';
+import {connect} from './api.js?v=20261226-5';
+import {build, readReply, isRussian} from './prompts.js?v=20261226-5';
+import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261226-5';
 const $ = id => document.getElementById(id);
 const ERR = {brief_changed: 'Клиент только что прислал ответы. Вернись к списку и открой игру ещё раз, чтобы их не затереть', bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
@@ -367,6 +367,9 @@ function worlds() {
   row($('world'), src.kit.worlds, id => id === main, id => [id, ...also.filter(x => x !== id)]);
   row($('worldX'), src.kit.worlds.filter(w => w.id !== main), id => also.includes(id), id => [main, ...(also.includes(id) ? also.filter(x => x !== id) : [...also, id].slice(-2))]);
 }
+/* свёрнутая памятка остаётся свёрнутой */
+try { $('artRules').open = localStorage.getItem('quest-rules') !== '0' } catch {}
+$('artRules').addEventListener('toggle', () => { try { localStorage.setItem('quest-rules', $('artRules').open ? '1' : '0') } catch {} });
 $('extra').addEventListener('blur', () => { if (made) $('extra').value = made.extra });
 $('extra').addEventListener('input', () => { own.extra = $('extra').value; remake(); fresh(); soon(900) });
 $('artAll').addEventListener('click', () => made && copyPrompt($('artAll'), () => made.items, () => made.items.filter(i => i.prompt).map((i, n) => `${n + 1}. ${{map: 'Map', hero: 'Hero', vil: 'Villain', side: 'Character'}[i.kind]} (${i.ratio})\n${i.prompt}`).join('\n\n———\n\n')));

@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@300..700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/setup.css?v=20261226-4">
+<link rel="stylesheet" href="css/setup.css?v=20261226-5">
 </head>
 <body>
 <svg hidden>
@@ -113,6 +113,10 @@
       </section>
       <section class="card" id="s-art" data-tab="art"><div class="top"><h2>Картинки</h2><button class="btn sm" type="button" id="artAll"><svg><use href="#i-copy"/></svg><span>Скопировать все</span></button></div>
         <p id="artP">Промпты для Magnific собираются из анкеты и файла игры, всегда на английском. Описания можно писать на русском.</p>
+        <details class="fold rules" id="artRules" open><summary>Памятка: формат картинок</summary>
+          <dl><div><dt>Карта</dt><dd>3:2, горизонтально, от 1600 × 1067</dd></div><div><dt>Герои, злодей и остальные</dt><dd>2:3, вертикально, от 1067 × 1600</dd></div><div><dt>Файл</dt><dd>JPG, PNG или WebP с фоном, не прозрачный</dd></div></dl>
+          <ul><li>Персонаж один, в полный рост, стоит по центру. Лицо в верхней трети: оттуда берётся круглый аватар.</li><li>По бокам и под ногами оставь немного места, края могут закрыть панели игры.</li><li>На карте места не у самого края. Без надписей, рамок и водяных знаков.</li><li>Для похожего героя добавь в References фото человека с типом Character.</li><li>Сначала сделай одного героя, а к остальным добавляй его картинку в References с типом Style. Тогда весь набор будет в одной манере.</li></ul>
+        </details>
         <div id="artBox" hidden>
           <div class="q"><div class="lab" id="worldL">Основной мир</div><div class="picks" id="world" role="group" aria-labelledby="worldL"></div></div>
           <div class="q"><div class="lab" id="worldXL">Элементы других миров <small>до двух</small></div><p class="hint">«Детектив» здесь даёт настроение расследования, а место действия не меняет.</p><div class="picks" id="worldX" role="group" aria-labelledby="worldXL"></div></div>
@@ -148,6 +152,6 @@
   </form>
 </main>
 <script src="config.js"></script>
-<script type="module" src="js/setup.js?v=20261226-4"></script>
+<script type="module" src="js/setup.js?v=20261226-5"></script>
 </body>
 </html>

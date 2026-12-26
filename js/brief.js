@@ -76,6 +76,7 @@ export const UI = {
   you: ['Как вас зовут?', 'What is your name?', 'Як вас звати?'], contact: ['Как с вами связаться?', 'How can we reach you?', 'Як з вами звʼязатися?'], one: ['Заполните хотя бы одно поле.', 'Fill in at least one field.', 'Заповніть хоча б одне поле.'], many: ['можно несколько', 'choose any', 'можна кілька'],
   world: ['Мир', 'World', 'Світ'], pname: ['Имя', 'Name', 'Імʼя'], person: ['Участник', 'Player', 'Учасник'], add: ['Добавить участника', 'Add a player', 'Додати учасника'], del: ['Удалить участника', 'Remove this player', 'Видалити учасника'], sure: ['Точно удалить?', 'Really remove?', 'Точно видалити?'],
   gm: ['Кто ведёт первую игру?', 'Who runs the first game?', 'Хто веде першу гру?'], gmh: ['Ведущий рассказывает историю и играет за злодеев. Герой есть у каждого, поэтому в следующий раз вести может другой.', 'The game master tells the story and plays the villains. Everyone has a hero, so someone else can run it next time.', 'Ведучий розповідає історію та грає за лиходіїв. Герой є в кожного, тому наступного разу вести може інший.'], ext: ['Никто из нас, нужен ведущий', 'None of us, we need a game master', 'Ніхто з нас, потрібен ведучий'], play: ['Как играем', 'How we play', 'Як граємо'],
+  none: ['Нет ответа', 'No answer', 'Немає відповіді'], edit: ['Изменить', 'Edit', 'Змінити'], editAll: ['Изменить весь раздел', 'Edit the whole section', 'Змінити весь розділ'], done: ['Готово', 'Done', 'Готово'], undo: ['Отменить', 'Cancel', 'Скасувати'],
 };
 /* Переводы кнопок и подсказок: tr(lang)('one') */
 export const tr = lang => { const i = at(lang); return (key, n) => (n == null ? UI[key] : UI[key][n])[i] };
@@ -109,6 +110,8 @@ export function tidy(d) {
 export const contacts = c => CONTACT.filter(q => c?.[q.k]?.trim()).map(q => [q.k, q.l[0], c[q.k].trim()]);
 const named = p => p.name.trim();
 export const isEmpty = b => !b || !b.rest && !Object.keys({...b.event, ...b.play, ...b.story}).length && !b.world.pick.length && Object.keys(b.world).length < 2 && !b.players.some(p => named(p) || p.age);
+/* Коротко об игре для карточки: стиль, сколько человек за столом (вместе с ведущим), завязка */
+export const gist = b => ({style: [...b.world.pick.filter(k => k !== 'any').map(k => WORLDS.find(w => w[0] === k)[1]), b.world.custom?.trim()].filter(Boolean).join(' + '), count: b.players.filter(p => named(p) || p.age).length || '', about: b.story.goal?.trim() || ''});
 /* Чего не хватает, чтобы отправить: [шаг, номер участника] */
 export function missing(b) {
   if (!b.client.name?.trim() || !contacts(b.client).length) return {step: 0};
@@ -197,16 +200,36 @@ export function drawClient(box, b, {lang, list, changed, named}) {
   box.replaceChildren(...[{k: 'name', t: 't', l: UI.pname, list}, ...CONTACT].map(q => { const id = 'b' + ++n, e = h('input', {id, type: q.t === 't' ? 'text' : q.t, list: q.list, maxlength: 200, autocomplete: 'off', placeholder: q.ph?.[i], value: b.client[q.k] ?? '',
     oninput: () => { if (e.value.trim()) b.client[q.k] = e.value; else delete b.client[q.k]; changed(); if (q.k === 'name') named(e.value) }}); return h('div', {class: q.list ? 'q full' : 'q'}, h('label', {for: id}, q.l[i]), e) }));
 }
-/* pos: {step, cur}; changed вызываем после каждой правки, redraw перерисовывает шаг. extra(p) добавляет своё под участником */
+/* read: ответы показаны текстом, у каждого вопроса карандаш (read рисует его значок); pos.all открывает правку всего раздела.
+   pos: {step, cur}; changed вызываем после каждой правки, redraw перерисовывает шаг. extra(p) добавляет своё под участником */
 export function drawStep(box, b, pos, opt) {
-  const {lang, changed, extra, miss, noClient} = opt;
+  const {lang, changed, extra, miss, noClient, read} = opt;
   const i = at(lang), t = tr(lang), redraw = () => drawStep(box, b, pos, opt);
   const chips = (names, on, click, label) => { const g = h('div', {class: 'picks', role: 'group', 'aria-labelledby': label}, names.map(([v, name]) => h('button', {type: 'button', class: 'pick', 'aria-pressed': String(on(v)), onclick: () => { click(v); [...g.children].forEach((x, j) => x.setAttribute('aria-pressed', String(on(names[j][0])))); changed() }}, name))); return g };
   const input = (o, q, id, bad) => {
     const area = q.t === 'a', e = h(area ? 'textarea' : 'input', {id, rows: area ? 2 : null, type: area ? null : ({n: 'number', d: 'date', email: 'email', tel: 'tel'})[q.t] || 'text', min: q.t === 'n' ? 1 : null, max: q.t === 'n' ? 120 : null, maxlength: 3000, placeholder: q.ph?.[i], value: o[q.k] ?? '', 'aria-invalid': bad && !String(o[q.k] ?? '').trim() ? 'true' : null,
       oninput: () => { if (e.value.trim()) { o[q.k] = e.value; e.removeAttribute('aria-invalid') } else delete o[q.k]; q.on?.(); changed() }}); return e;
   };
-  const field = (o, q, bad) => {
+  /* вопрос для чтения: keys — где лежит ответ, по ним «Отменить» возвращает прежний */
+  const still = read && !pos.all; let shut = null;
+  const block = (label, value, keys, make) => {
+    if (!still) return make();
+    const row = h('div', {class: 'ans'}), view = focus => {
+      const v = value(), b = h('button', {type: 'button', class: 'btn ico', title: t('edit'), 'aria-label': `${t('edit')}: ${label}`, onclick: edit}, read());
+      row.className = 'ans'; row.replaceChildren(h('div', {class: 'ask'}, label), h('div', {class: v ? 'val' : 'val none'}, v || t('none')), b); if (focus === true) b.focus();
+    };
+    const edit = () => {
+      shut?.(); shut = view; const was = keys.map(([o, k]) => structuredClone(o[k]));
+      const close = () => { shut = null; view(true) }, undo = () => { keys.forEach(([o, k], j) => { if (was[j] === undefined) delete o[k]; else o[k] = was[j] }); changed(); if (pos.step === 2) redraw(); close() };
+      row.className = 'ans on'; row.replaceChildren(make(), h('div', {class: 'acts'}, h('button', {type: 'button', class: 'btn sm dark', onclick: close}, t('done')), h('button', {type: 'button', class: 'btn sm', onclick: undo}, t('undo'))));
+      row.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); undo() } else if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); close() } };
+      (row.querySelector('.pick[aria-pressed=true]') || row.querySelector('input,textarea,.pick'))?.focus();
+    };
+    view(); return row;
+  };
+  const said = (o, q) => [q.o ? [o[q.k] ?? []].flat().map(v => q.o.find(x => x[0] === v)?.[i] || v).join(', ') : q.t === 'd' && o[q.k] ? new Date(o[q.k] + 'T12:00').toLocaleDateString(LANGS[i][0], {day: 'numeric', month: 'long', year: 'numeric'}) : String(o[q.k] ?? '').trim(), q.own && o[q.k + '_own']].filter(Boolean).join(', ');
+  const field = (o, q, bad) => block(q.l[i], () => said(o, q), [[o, q.k], ...q.own ? [[o, q.k + '_own']] : []], () => ask(o, q, bad)), pair = (...kids) => still ? kids : h('div', {class: 'two'}, kids);
+  const ask = (o, q, bad) => {
     const id = 'b' + ++n, hint = q.h && h('p', {class: 'hint'}, q.h[i]);
     if (!q.o) return h('div', {class: 'q'}, h('label', {for: id}, q.l[i]), hint, input(o, q, id, bad));
     const multi = q.t === 'm', on = v => multi ? !!o[q.k]?.includes(v) : o[q.k] === v;
@@ -219,17 +242,18 @@ export function drawStep(box, b, pos, opt) {
   };
   const all = (o, qs, bad) => qs.map(q => field(o, q, bad)), name = (p, j) => named(p) || `${t('person')} ${j + 1}`;
   pos.cur = Math.min(pos.cur || 0, b.players.length - 1);
-  const people = () => h('div', {class: 'picks who', role: 'group', 'aria-label': t('steps', 2)}, b.players.map((p, j) => h('button', {type: 'button', class: 'pick', 'aria-pressed': String(j === pos.cur), onclick: () => { pos.cur = j; redraw(); box.querySelectorAll('.who .pick')[j]?.focus() }}, name(p, j))),
-    pos.step === 2 && b.players.length < 12 && h('button', {type: 'button', class: 'pick add', onclick: () => { b.players.push(person()); pos.cur = b.players.length - 1; changed(); redraw(); box.querySelector('.two input')?.focus() }}, '+ ' + t('add')));
-  const p = b.players[pos.cur], gm = () => { const id = 'b' + ++n; return h('div', {class: 'q'}, h('div', {class: 'lab', id}, t('gm')), h('p', {class: 'hint'}, t('gmh')), chips([...b.players.map((x, j) => [x.id, name(x, j)]), ['ext', t('ext')]], v => b.gm === v, v => b.gm = b.gm === v ? '' : v, id)) };
+  const people = () => h('div', {class: 'picks who', role: 'group', 'aria-label': t('steps', 2)}, b.players.map((p, j) => h('button', {type: 'button', class: 'pick', 'aria-pressed': String(j === pos.cur), onclick: () => { pos.cur = j; redraw(); box.querySelectorAll('.who .pick')[j]?.focus({preventScroll: true}) }}, name(p, j))),
+    pos.step === 2 && b.players.length < 12 && h('button', {type: 'button', class: 'pick add', onclick: () => { b.players.push(person()); pos.cur = b.players.length - 1; if (read) pos.all = true; changed(); redraw(); box.querySelector('.two input')?.focus() }}, '+ ' + t('add')));
+  const p = b.players[pos.cur], gm = () => block(t('gm'), () => b.gm === 'ext' ? t('ext') : b.players.some(x => x.id === b.gm) ? name(b.players.find(x => x.id === b.gm), b.players.findIndex(x => x.id === b.gm)) : '', [[b, 'gm']], () => { const id = 'b' + ++n; return h('div', {class: 'q'}, h('div', {class: 'lab', id}, t('gm')), h('p', {class: 'hint'}, t('gmh')), chips([...b.players.map((x, j) => [x.id, name(x, j)]), ['ext', t('ext')]], v => b.gm === v, v => b.gm = b.gm === v ? '' : v, id)) });
   let sure = 0;
   const VIEW = [
     () => [!noClient && h('div', {class: 'grp'}, field(b.client, {k: 'name', l: UI.you}, miss), h('div', {class: 'q'}, h('div', {class: 'lab'}, t('contact')), h('p', {class: 'hint' + (miss && !contacts(b.client).length ? ' fa' : '')}, t('one')), h('div', {class: 'two'}, all(b.client, CONTACT.map(q => ({...q, on: () => box.querySelector('.hint').classList.toggle('fa', !!miss && !contacts(b.client).length)})))))), h('div', {class: 'grp'}, all(b.event, EVENT))],
-    () => { const id = 'b' + ++n; return [h('div', {class: 'grp'}, h('div', {class: 'q'}, h('div', {class: 'lab', id}, t('world')), chips(WORLDS.map(w => [w[0], w[i + 1]]), v => b.world.pick.includes(v), v => { const a = b.world.pick; b.world.pick = a.includes(v) ? a.filter(x => x !== v) : v === 'any' ? ['any'] : [...a.filter(x => x !== 'any'), v].slice(-2) }, id)), field(b.world, WORLD[0], miss && !b.world.pick.length)), h('div', {class: 'grp'}, all(b.world, WORLD.slice(1)))] },
-    () => [people(), h('div', {class: 'grp'}, h('div', {class: 'two'}, field(p, {k: 'name', l: UI.pname, on: () => { box.querySelectorAll('.who .pick')[pos.cur].textContent = name(p, pos.cur) }}, miss), field(p, PERSON[0], miss)), all(p, PERSON.slice(1)), extra?.(p),
-      b.players.length > 1 && h('button', {type: 'button', class: 'btn sm', onclick: e => { if (!sure) { sure = 1; e.target.textContent = t('sure'); return } b.players.splice(pos.cur, 1); if (b.gm === p.id) b.gm = ''; changed(); redraw() }}, t('del')))],
+    () => [h('div', {class: 'grp'}, block(t('world'), () => [...b.world.pick.map(k => WORLDS.find(w => w[0] === k)[i + 1]), b.world.custom].filter(Boolean).join(' + '), [[b.world, 'pick'], [b.world, 'custom']], () => { const id = 'b' + ++n; return h('div', {class: 'duo'}, h('div', {class: 'q'}, h('div', {class: 'lab', id}, t('world')), chips(WORLDS.map(w => [w[0], w[i + 1]]), v => b.world.pick.includes(v), v => { const a = b.world.pick; b.world.pick = a.includes(v) ? a.filter(x => x !== v) : v === 'any' ? ['any'] : [...a.filter(x => x !== 'any'), v].slice(-2) }, id)), ask(b.world, WORLD[0], miss && !b.world.pick.length)) })), h('div', {class: 'grp'}, all(b.world, WORLD.slice(1)))],
+    () => [people(), h('div', {class: 'grp'}, pair(field(p, {k: 'name', l: UI.pname, on: () => { box.querySelectorAll('.who .pick')[pos.cur].textContent = name(p, pos.cur) }}, miss), field(p, PERSON[0], miss)), all(p, PERSON.slice(1)), extra?.(p),
+      !still && b.players.length > 1 && h('button', {type: 'button', class: 'btn sm', onclick: e => { if (!sure) { sure = 1; e.target.textContent = t('sure'); return } b.players.splice(pos.cur, 1); if (b.gm === p.id) b.gm = ''; changed(); redraw() }}, t('del')))],
     () => [people(), h('div', {class: 'grp'}, all(p.hero, HERO), field(p, LVL)), h('div', {class: 'grp'}, h('h3', {}, t('play')), gm(), all(b.play, PLAY))],
     () => [h('div', {class: 'grp'}, all(b.story, STORY)), extra?.(null)],
   ];
-  box.replaceChildren(...VIEW[pos.step]().filter(Boolean));
+  const mode = read && h('button', {type: 'button', class: 'btn sm mode', onclick: () => { pos.all = !pos.all; redraw(); box.querySelector('.mode').focus() }}, pos.all ? t('done') : [read(), t('editAll')]);
+  box.classList.toggle('still', !!still); box.replaceChildren(...[mode, ...VIEW[pos.step]()].filter(Boolean));
 }

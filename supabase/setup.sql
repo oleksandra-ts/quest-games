@@ -27,6 +27,8 @@ alter table quest.games add column if not exists player_box bytea, add column if
 alter table quest.games add column if not exists closed boolean not null default false;
 -- Копия для проверки: автор открывает её вместо настоящей игры, поэтому ход настоящей не меняется
 alter table quest.games add column if not exists test_of text references quest.games(id) on delete cascade;
+-- Сколько раз в игру сыграли и когда в последний раз
+alter table quest.games add column if not exists plays int not null default 0, add column if not exists played_at timestamptz;
 create table if not exists quest.files (
   game text not null references quest.games(id) on delete cascade,
   name text not null,
@@ -322,6 +324,21 @@ begin
   return quest.view(g, s.role);
 end $$;
 
+-- Игра сыграна, когда ведущий впервые открыл последнее место. Копии для проверки не считаются,
+-- а повтор в течение часа считается той же игрой: ведущий мог сбросить ход и вернуться
+create or replace function quest.count_play() returns trigger
+language plpgsql set search_path = '' as $$
+declare v_last int := jsonb_array_length(new.host->'locs') - 1;
+begin
+  if new.test_of is null and new.host->'locs' = old.host->'locs' and (new.state->>'max')::int = v_last and (old.state->>'max')::int < v_last
+    and coalesce(old.played_at < now() - interval '1 hour', true) then
+    new.plays := old.plays + 1; new.played_at := now();
+  end if;
+  return new;
+end $$;
+drop trigger if exists count_play on quest.games;
+create trigger count_play before update of state on quest.games for each row execute function quest.count_play();
+
 -- ---------- загрузка игр автором ----------
 
 create or replace function public.quest_author_list(p_key text) returns jsonb
@@ -330,7 +347,7 @@ begin
   perform quest.need_author(p_key);
   return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'live', g.id is not null,
       'title', coalesce(nullif(f.title, ''), g.player->>'title', id), 'answers', coalesce(f.answers, ''), 'welcome', g.player->>'welcome', 'art', coalesce(f.art, '{}'::jsonb), 'closed', coalesce(g.closed, false),
-      'brief', f.brief, 'link', quest.unbox(f.link_box, p_key), 'sent', f.sent_at,
+      'brief', f.brief, 'link', quest.unbox(f.link_box, p_key), 'sent', f.sent_at, 'plays', coalesce(g.plays, 0), 'played', g.played_at,
       'photos', (select coalesce(jsonb_agg(p.name order by p.name), '[]'::jsonb) from quest.photos p where p.game = id),
       'pp', quest.unbox(g.player_box, p_key), 'hp', quest.unbox(g.host_box, p_key),
       'updated', greatest(f.updated_at, g.updated_at)) order by greatest(f.updated_at, g.updated_at) desc), '[]'::jsonb)

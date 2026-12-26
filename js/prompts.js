@@ -21,18 +21,24 @@ function english(text, dict, used, need) {
   }).join('; ')).join('\n');
 }
 
-/* A — ответы анкеты (forArt из brief.js), own — правки автора: {world, extra, desc: {ключ: текст}, en: {по-русски: перевод}, photo: {ключ: да/нет}, add: [{key, title}], hide: [ключ]} */
+/* A — ответы анкеты (forArt из brief.js), own — правки автора: {worlds: [id], extra, desc: {ключ: текст}, en: {по-русски: перевод}, photo: {ключ: да/нет}, add: [{key, title}], hide: [ключ]} */
 export function build(kit, own, A, pack) {
   const desc = own.desc || {}, ready = kit.ready?.[pack?.player?.title] || {}, dict = own.en || {}, en = {}, items = [];
   const byName = n => kit.worlds.find(w => w.name === n), picked = (A?.worlds || []).map(byName).filter(Boolean);
-  const base = kit.worlds.find(w => w.id === own.world) || picked[0] || kit.worlds[0], extra = own.extra ?? (own.world ? '' : ready.extra ? ready.extra : picked[1] ? 'blended with ' + picked[1].world : A?.own || '');
+  const mine = (own.worlds || [own.world]).map(id => kit.worlds.find(w => w.id === id)).filter(Boolean), chosen = mine.length ? mine : picked.length ? picked : [kit.worlds[0]];
+  /* первый мир основной, остальные добавляют детали. Детектив рядом с другим миром задаёт настроение, а не место: иначе вместо фэнтези выходит город 1920-х */
+  const isMood = w => w.id === 'detective' && chosen.length > 1, places = chosen.filter(w => !isMood(w)), base = places[0], more = places.slice(1), mood = chosen.some(isMood);
+  const mix = {...base, world: base.world + more.map(w => ', blended with ' + w.world).join('') + (mood ? ', with the mood of a cosy detective mystery' : ''),
+    mat: base.mat + more.map(w => ', with touches of ' + w.mat).join('') + (mood ? ', with small detective details like a magnifying glass or a notebook' : ''),
+    locs: base.locs.map((l, i) => places[i % places.length].locs[i] || l)};
+  const extra = own.extra ?? (mine.length ? '' : ready.extra || A?.own || '');
   const extraNeed = new Set(), extraEn = english(extra, dict, en, extraNeed);
-  const look = own.world ? base : {...base, ...ready.world}, W = {...look, world: look.world + (extraEn ? ', ' + extraEn : '')}, soft = !A || A.players.some(p => p.age && p.age < 12);
+  const look = mine.length ? mix : {...mix, ...ready.world}, W = {...look, world: look.world + (extraEn ? ', ' + extraEn : '')}, soft = !A || A.players.some(p => p.age && p.age < 12);
   const push = (kind, key, name, sub, text, more = {}) => { if (!(own.hide || []).includes(key)) items.push({kind, key, title: name, sub, desc: desc[key] ?? ready[more.id || key] ?? text, own: key in desc, ...more}) };
 
   const locs = pack?.host?.locs || [];
   const spots = locs.length ? locs.map(spot) : kit.spots;
-  push('map', 'map', 'Карта мира', locs.length ? 'Места из игры, по одному в строке' : 'Места выбранного мира, по одному в строке', (locs.length ? locs.map(l => clean(l.nm) + '. ' + clean(l.d)) : base.locs.map(l => l[1])).join('\n'), {ratio: '3:2'});
+  push('map', 'map', 'Карта мира', locs.length ? 'Места из игры, по одному в строке' : 'Места выбранного мира, по одному в строке', (locs.length ? locs.map(l => clean(l.nm) + '. ' + clean(l.d)) : mix.locs.map(l => l[1])).join('\n'), {ratio: '3:2'});
 
   const left = [...(pack?.player?.heroes || [])], same = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase();
   const match = p => { const i = left.findIndex(h => same(h.name, p.hero) || same(h.name, p.name)); return i < 0 ? null : left.splice(i, 1)[0] };
@@ -61,7 +67,7 @@ export function build(kit, own, A, pack) {
     it.need = it.desc.trim() ? [...need] : []; it.prompt = text && !it.need.length ? fill(kit.tpl[it.kind], o) : '';
   }
   const ask = kit.ask + JSON.stringify({world: W.world, mood: A?.mood || '', story: A?.goal || '', villain: A?.villain || '', items: items.map(i => ({key: i.key, name: i.title, about: i.sub, draft: i.desc}))}, null, 1);
-  return {items, en, need: [...new Set(items.flatMap(i => i.need))], ask, world: base.id, extra, known: !!A || !!pack};
+  return {items, en, need: [...new Set(items.flatMap(i => i.need))], ask, worlds: chosen.map(w => w.id), extra, known: !!A || !!pack};
 }
 
 /* Ответ Claude: берём только известные ключи и только текст */

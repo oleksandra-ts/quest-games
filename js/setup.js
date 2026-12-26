@@ -1,7 +1,7 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
-import {connect} from './api.js?v=20261225-4';
-import {build, readReply, isRussian} from './prompts.js?v=20261225-4';
-import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261225-4';
+import {connect} from './api.js?v=20261226-1';
+import {build, readReply, isRussian} from './prompts.js?v=20261226-1';
+import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261226-1';
 const $ = id => document.getElementById(id);
 const ERR = {brief_changed: 'Клиент только что прислал ответы. Вернись к списку и открой игру ещё раз, чтобы их не затереть', bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
@@ -249,7 +249,7 @@ async function loadArt(g) {
   try { const d = await author('art', {p_game: g?.id || ''}, 20000); if (mine !== own) return; src = d } catch { if (mine === own) $('artP').textContent = 'Промпты пока недоступны: обнови базу в Supabase.'; return }
   if (!src.kit) { $('artP').textContent = 'В базе ещё нет шаблонов промптов: запусти личный текст установки из проекта.'; return }
   $('artP').textContent = 'Промпты для Magnific собираются из анкеты и файла игры, всегда на английском. Описания можно писать на русском.';
-  $('world').replaceChildren(...src.kit.worlds.map(w => new Option(w.name, w.id))); arts(); $('artBox').hidden = false;
+  arts(); $('artBox').hidden = false;
 }
 const remake = () => { made = build(src.kit, own, forArt(brief), pack || src.pack); trBox(); return made };
 const shown = it => it.prompt || (it.need.length ? 'Промпт появится здесь после перевода описания на английский.' : 'Сначала добавь описание.');
@@ -299,7 +299,7 @@ const touched = () => { soil(true); say('mGo', '') };
 function arts() {
   if (!src?.kit) return;
   const open = new Set([...$('arts').querySelectorAll('pre')].map(p => p.dataset.key));
-  remake(); $('world').value = made.world; $('extra').value = made.extra;
+  remake(); worlds(); $('extra').value = made.extra;
   $('arts').replaceChildren(...made.items.map(it => {
     const box = el('article', 'art ' + it.kind, ''), top = el('div', 'top', ''), head = el('div', '', ''), ta = document.createElement('textarea'), acts = el('div', 'acts', '');
     const now = () => made.items.find(x => x.key === it.key);
@@ -324,7 +324,15 @@ function arts() {
   soon(0);
   if (own.hide?.length) $('arts').append(button('sm', 'back', `Вернуть убранных: ${own.hide.length}`, () => { delete own.hide; touched(); arts() }));
 }
-$('world').addEventListener('change', () => { own.world = $('world').value; own.extra ??= ''; arts() });
+/* миры можно смешать, до трёх; если снять все, вернутся миры из анкеты */
+function worlds() {
+  $('world').replaceChildren(...src.kit.worlds.map((w, n) => {
+    const on = made.worlds.includes(w.id), b = el('button', 'pick', w.name, () => {
+      own.worlds = on ? made.worlds.filter(x => x !== w.id) : [...made.worlds, w.id].slice(-3); delete own.world; touched(); arts(); $('world').children[n].focus({preventScroll: true});
+    });
+    b.setAttribute('aria-pressed', on); return b;
+  }));
+}
 $('extra').addEventListener('input', () => { own.extra = $('extra').value; remake(); fresh(); soon(900) });
 $('artAll').addEventListener('click', () => made && copyPrompt($('artAll'), () => made.items, () => made.items.filter(i => i.prompt).map((i, n) => `${n + 1}. ${{map: 'Map', hero: 'Hero', vil: 'Villain', side: 'Character'}[i.kind]} (${i.ratio})\n${i.prompt}`).join('\n\n———\n\n')));
 $('askCopy').addEventListener('click', () => copy($('askCopy'), made.ask));

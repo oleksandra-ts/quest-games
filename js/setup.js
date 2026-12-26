@@ -1,7 +1,7 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
-import {connect} from './api.js?v=20261226-2';
-import {build, readReply, isRussian} from './prompts.js?v=20261226-2';
-import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261226-2';
+import {connect} from './api.js?v=20261226-3';
+import {build, readReply, isRussian} from './prompts.js?v=20261226-3';
+import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261226-3';
 const $ = id => document.getElementById(id);
 const ERR = {brief_changed: 'Клиент только что прислал ответы. Вернись к списку и открой игру ещё раз, чтобы их не затереть', bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
@@ -255,7 +255,7 @@ async function loadArt(g) {
 const remake = () => { made = build(src.kit, own, forArt(brief), pack || src.pack); trBox(); return made };
 const shown = it => it.prompt || (it.need.length ? 'Промпт появится здесь после перевода описания на английский.' : 'Сначала добавь описание.');
 /* после перевода в поле стоит английский текст; поле, в котором сейчас пишут, не трогаем */
-const fresh = () => { for (const t of $('arts').querySelectorAll('textarea')) if (t !== document.activeElement) t.value = made.items.find(x => x.key === t.dataset.key).text; for (const p of $('arts').querySelectorAll('pre')) p.textContent = shown(made.items.find(x => x.key === p.dataset.key)) };
+const fresh = () => { if (document.activeElement !== $('extra')) $('extra').value = made.extra; for (const t of $('arts').querySelectorAll('textarea')) if (t !== document.activeElement) t.value = made.items.find(x => x.key === t.dataset.key).text; for (const p of $('arts').querySelectorAll('pre')) p.textContent = shown(made.items.find(x => x.key === p.dataset.key)) };
 
 /* Перевод делает сам браузер (Chrome и Edge) на этом устройстве: тексты игры никуда не отправляются */
 const canTranslate = 'Translator' in window, pair = sourceLanguage => ({sourceLanguage, targetLanguage: 'en'});
@@ -358,15 +358,16 @@ function slot(it) {
 /* каких картинок не хватает файлу игры */
 const hasPic = key => !!cur?.photos?.includes(ART + key);
 const lacking = () => remake().items.filter(i => i.file && !hasPic(i.key) && !pack.files.some(f => f.name === i.file)).map(i => i.title);
-/* миры можно смешать, до трёх; если снять все, вернутся миры из анкеты */
+/* основной мир и до двух миров, из которых берём элементы. Пока автор ничего не менял, выбор берётся из анкеты */
 function worlds() {
-  $('world').replaceChildren(...src.kit.worlds.map((w, n) => {
-    const on = made.worlds.includes(w.id), b = el('button', 'pick', w.name, () => {
-      own.worlds = on ? made.worlds.filter(x => x !== w.id) : [...made.worlds, w.id].slice(-3); delete own.world; touched(); arts(); $('world').children[n].focus({preventScroll: true});
-    });
-    b.setAttribute('aria-pressed', on); return b;
+  const [main, ...also] = made.worlds, row = (box, list, on, next) => box.replaceChildren(...list.map((w, n) => {
+    const b = el('button', 'pick', w.name, () => { own.worlds = next(w.id); delete own.world; touched(); arts(); box.children[n]?.focus({preventScroll: true}) });
+    b.setAttribute('aria-pressed', on(w.id)); return b;
   }));
+  row($('world'), src.kit.worlds, id => id === main, id => [id, ...also.filter(x => x !== id)]);
+  row($('worldX'), src.kit.worlds.filter(w => w.id !== main), id => also.includes(id), id => [main, ...(also.includes(id) ? also.filter(x => x !== id) : [...also, id].slice(-2))]);
 }
+$('extra').addEventListener('blur', () => { if (made) $('extra').value = made.extra });
 $('extra').addEventListener('input', () => { own.extra = $('extra').value; remake(); fresh(); soon(900) });
 $('artAll').addEventListener('click', () => made && copyPrompt($('artAll'), () => made.items, () => made.items.filter(i => i.prompt).map((i, n) => `${n + 1}. ${{map: 'Map', hero: 'Hero', vil: 'Villain', side: 'Character'}[i.kind]} (${i.ratio})\n${i.prompt}`).join('\n\n———\n\n')));
 $('askCopy').addEventListener('click', () => copy($('askCopy'), made.ask));

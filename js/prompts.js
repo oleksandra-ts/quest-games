@@ -26,12 +26,13 @@ export function build(kit, own, A, pack) {
   const desc = own.desc || {}, ready = kit.ready?.[pack?.player?.title] || {}, dict = own.en || {}, en = {}, items = [];
   const byName = n => kit.worlds.find(w => w.name === n), picked = (A?.worlds || []).map(byName).filter(Boolean);
   const mine = (own.worlds || [own.world]).map(id => kit.worlds.find(w => w.id === id)).filter(Boolean), chosen = mine.length ? mine : picked.length ? picked : [kit.worlds[0]];
-  /* первый мир основной, остальные добавляют детали. Детектив рядом с другим миром задаёт настроение, а не место: иначе вместо фэнтези выходит город 1920-х */
-  const isMood = w => w.id === 'detective' && chosen.length > 1, places = chosen.filter(w => !isMood(w)), base = places[0], more = places.slice(1), mood = chosen.some(isMood);
-  const mix = {...base, world: base.world + more.map(w => ', blended with ' + w.world).join('') + (mood ? ', with the mood of a cosy detective mystery' : ''),
+  /* первый мир основной, остальные добавляют элементы. Детектив среди добавленных задаёт настроение, а не место */
+  const isMood = w => w.id === 'detective' && w !== chosen[0], places = chosen.filter(w => !isMood(w)), base = places[0], more = places.slice(1), mood = chosen.some(isMood);
+  const mix = {...base, world: base.world + more.map(w => ', with elements of ' + w.world).join('') + (mood ? ', with the mood of a cosy detective mystery' : ''),
     mat: base.mat + more.map(w => ', with touches of ' + w.mat).join('') + (mood ? ', with small detective details like a magnifying glass or a notebook' : ''),
-    locs: base.locs.map((l, i) => places[i % places.length].locs[i] || l)};
-  const extra = own.extra ?? (mine.length ? '' : ready.extra || A?.own || '');
+    /* на карте каждое третье место из добавленных миров, остальные из основного */
+    locs: base.locs.map((l, i) => more.length && i % 3 === 2 && more[(i - 2) / 3 % more.length].locs[i] || l)};
+  const extra = own.extra ?? [mine.length ? '' : ready.extra || A?.own, clean(A?.with)].filter(Boolean).join('; ');
   const extraNeed = new Set(), extraEn = english(extra, dict, en, extraNeed);
   const look = mine.length ? mix : {...mix, ...ready.world}, W = {...look, world: look.world + (extraEn ? ', ' + extraEn : '')}, soft = !A || A.players.some(p => p.age && p.age < 12);
   const push = (kind, key, name, sub, text, more = {}) => { if (!(own.hide || []).includes(key)) items.push({kind, key, title: name, sub, desc: desc[key] ?? ready[more.id || key] ?? text, own: key in desc, ...more}) };
@@ -66,8 +67,8 @@ export function build(kit, own, A, pack) {
     o.body = fill(kit.body, o); o.style = fill(kit.style, o);
     it.need = it.desc.trim() ? [...need] : []; it.text = it.need.length ? it.desc : full; it.prompt = text && !it.need.length ? fill(kit.tpl[it.kind], o) : '';
   }
-  const ask = kit.ask + JSON.stringify({world: W.world, mood: A?.mood || '', story: A?.goal || '', villain: A?.villain || '', items: items.map(i => ({key: i.key, name: i.title, about: i.sub, draft: i.desc}))}, null, 1);
-  return {items, en, need: [...new Set(items.flatMap(i => i.need))], ask, worlds: chosen.map(w => w.id), extra, known: !!A || !!pack};
+  const ask = kit.ask + JSON.stringify({world: W.world, like: A?.like || '', mood: A?.mood || '', story: A?.goal || '', villain: A?.villain || '', items: items.map(i => ({key: i.key, name: i.title, about: i.sub, draft: i.desc}))}, null, 1);
+  return {items, en, need: [...new Set(items.flatMap(i => i.need))], ask, worlds: chosen.map(w => w.id), extra: extraNeed.size ? extra : extraEn, known: !!A || !!pack};
 }
 
 /* Ответ Claude: берём только известные ключи и только текст */

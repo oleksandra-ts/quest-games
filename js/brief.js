@@ -23,6 +23,7 @@ const EVENT = [
 ];
 const WORLD = [
   {k: 'custom', t: 't', l: ['Свой вариант мира', 'Your own world', 'Свій варіант світу'], ph: ['Например: школа магии на космической станции', 'For example: a school of magic on a space station', 'Наприклад: школа магії на космічній станції']},
+  {k: 'with', t: 'a', l: ['Что взять из других миров?', 'What should we borrow from other worlds?', 'Що взяти з інших світів?'], h: ['Необязательно. Предметы, существа, техника, места.', 'Optional. Objects, creatures, technology, places.', 'Необовʼязково. Предмети, істоти, техніка, місця.'], ph: ['Например: у людей световые мечи, андроиды и звездолёты, а рядом живут эльфы, орки и драконы', 'For example: people have laser swords, androids and starships, and live alongside elves, orcs and dragons', 'Наприклад: у людей світлові мечі, андроїди й зорельоти, а поруч живуть ельфи, орки та дракони']},
   {k: 'like', t: 'a', l: ['На что должен быть похож мир?', 'What should the world feel like?', 'На що має бути схожий світ?'], h: ['Фильмы, книги, игры или просто своё описание.', 'Films, books, games or simply your own description.', 'Фільми, книжки, ігри або просто свій опис.']},
   {k: 'mood', t: 'm', l: ['Какое настроение у игры?', 'What is the mood of the game?', 'Який настрій у гри?'], o: [['Добрая сказка', 'Kind fairy tale', 'Добра казка'], ['Смешная', 'Funny', 'Смішна'], ['Загадочная', 'Mysterious', 'Загадкова'], ['Эпичная', 'Epic', 'Епічна'], ['Приключенческая', 'Adventurous', 'Пригодницька'], ['Страшноватая', 'A little scary', 'Трохи страшна'], ['Трогательная', 'Touching', 'Зворушлива']]},
   {k: 'magic', t: 'c', l: ['Сколько в мире чудес?', 'How much wonder is there in the world?', 'Скільки у світі див?'], h: ['Магия, суперсилы, невозможные технологии.', 'Magic, superpowers, impossible technology.', 'Магія, суперсили, неможливі технології.'], o: [['Всё волшебное', 'Everything is magical', 'Усе чарівне'], ['Чудеса редки', 'Wonders are rare', 'Дива рідкісні'], ['Всё как в жизни', 'Just like real life', 'Усе як у житті']]},
@@ -72,9 +73,10 @@ const STORY = [
 export const UI = {
   title: ['Опросник для новой игры', 'Questionnaire for a new game', 'Опитувальник для нової гри'], steps: [['Событие', 'Event', 'Подія'], ['Мир', 'World', 'Світ'], ['Участники', 'Players', 'Учасники'], ['Герои', 'Heroes', 'Герої'], ['История', 'Story', 'Історія']],
   lead: [['Расскажите о событии', 'Tell us about the event', 'Розкажіть про подію'], ['В каком мире играем?', 'Which world are we playing in?', 'У якому світі граємо?'], ['Кто участвует?', 'Who is playing?', 'Хто бере участь?'], ['Каких героев хочется?', 'What heroes would you like?', 'Яких героїв хочеться?'], ['Какой будет история?', 'What will the story be?', 'Якою буде історія?']],
-  sub: [['Обязательны только имя и один способ связи. Ответы сохраняются на этом устройстве.', 'Only your name and one contact are required. Answers are saved on this device.', 'Обовʼязкові лише імʼя та один спосіб звʼязку. Відповіді зберігаються на цьому пристрої.'], ['Выберите один мир или смешайте несколько, до трёх.', 'Choose one world or mix up to three.', 'Оберіть один світ або змішайте кілька, до трьох.'], ['Добавьте всех, кто будет за столом, вместе с ведущим. Обязательны только имя и возраст.', 'Add everyone at the table, including the game master. Only name and age are required.', 'Додайте всіх, хто буде за столом, разом із ведучим. Обовʼязкові лише імʼя та вік.'], ['Можно пропустить: героев придумает автор игры. Если есть пожелания, напишите их здесь.', 'You can skip this: the author will invent the heroes. If you have wishes, write them here.', 'Можна пропустити: героїв вигадає автор гри. Якщо є побажання, напишіть їх тут.'], ['Здесь всё по желанию. Чем больше деталей, тем больше игра будет вашей.', 'Everything here is optional. The more details, the more the game is yours.', 'Тут усе за бажанням. Що більше деталей, то більше гра буде вашою.']],
+  sub: [['Обязательны только имя и один способ связи. Ответы сохраняются на этом устройстве.', 'Only your name and one contact are required. Answers are saved on this device.', 'Обовʼязкові лише імʼя та один спосіб звʼязку. Відповіді зберігаються на цьому пристрої.'], ['Выберите основной мир. Если хочется необычного, добавьте в него элементы других миров.', 'Choose the main world. For something unusual, add touches of other worlds.', 'Оберіть основний світ. Якщо хочеться незвичного, додайте елементи інших світів.'], ['Добавьте всех, кто будет за столом, вместе с ведущим. Обязательны только имя и возраст.', 'Add everyone at the table, including the game master. Only name and age are required.', 'Додайте всіх, хто буде за столом, разом із ведучим. Обовʼязкові лише імʼя та вік.'], ['Можно пропустить: героев придумает автор игры. Если есть пожелания, напишите их здесь.', 'You can skip this: the author will invent the heroes. If you have wishes, write them here.', 'Можна пропустити: героїв вигадає автор гри. Якщо є побажання, напишіть їх тут.'], ['Здесь всё по желанию. Чем больше деталей, тем больше игра будет вашей.', 'Everything here is optional. The more details, the more the game is yours.', 'Тут усе за бажанням. Що більше деталей, то більше гра буде вашою.']],
   you: ['Как вас зовут?', 'What is your name?', 'Як вас звати?'], contact: ['Как с вами связаться?', 'How can we reach you?', 'Як з вами звʼязатися?'], one: ['Заполните хотя бы одно поле.', 'Fill in at least one field.', 'Заповніть хоча б одне поле.'], many: ['можно несколько', 'choose any', 'можна кілька'],
-  world: ['Мир', 'World', 'Світ'], pname: ['Имя', 'Name', 'Імʼя'], person: ['Участник', 'Player', 'Учасник'], add: ['Добавить участника', 'Add a player', 'Додати учасника'], del: ['Удалить участника', 'Remove this player', 'Видалити учасника'], sure: ['Точно удалить?', 'Really remove?', 'Точно видалити?'],
+  alsono: ['Сначала выберите основной мир.', 'Choose the main world first.', 'Спершу оберіть основний світ.'],
+  world: ['Основной мир', 'Main world', 'Основний світ'], also: ['Элементы других миров', 'Touches of other worlds', 'Елементи інших світів'], alsoh: ['До двух миров. Они добавят детали, а главным останется основной.', 'Up to two. They add details, the main world stays the main one.', 'До двох світів. Вони додадуть деталі, а головним залишиться основний.'], pname: ['Имя', 'Name', 'Імʼя'], person: ['Участник', 'Player', 'Учасник'], add: ['Добавить участника', 'Add a player', 'Додати учасника'], del: ['Удалить участника', 'Remove this player', 'Видалити учасника'], sure: ['Точно удалить?', 'Really remove?', 'Точно видалити?'],
   gm: ['Кто ведёт первую игру?', 'Who runs the first game?', 'Хто веде першу гру?'], gmh: ['Ведущий рассказывает историю и играет за злодеев. Герой есть у каждого, поэтому в следующий раз вести может другой.', 'The game master tells the story and plays the villains. Everyone has a hero, so someone else can run it next time.', 'Ведучий розповідає історію та грає за лиходіїв. Герой є в кожного, тому наступного разу вести може інший.'], ext: ['Никто из нас, нужен ведущий', 'None of us, we need a game master', 'Ніхто з нас, потрібен ведучий'], play: ['Как играем', 'How we play', 'Як граємо'],
   none: ['Нет ответа', 'No answer', 'Немає відповіді'], edit: ['Изменить', 'Edit', 'Змінити'], editAll: ['Изменить весь раздел', 'Edit the whole section', 'Змінити весь розділ'], done: ['Готово', 'Done', 'Готово'], undo: ['Отменить', 'Cancel', 'Скасувати'],
 };
@@ -102,6 +104,8 @@ export function tidy(d) {
   };
   f.lang = LANGS[at(d.lang)][0]; f.client = take(d.client, [{k: 'name'}, ...CONTACT]); f.event = take(d.event, EVENT);
   f.world = {...take(d.world, WORLD), pick: (Array.isArray(d.world?.pick) ? [...new Set(d.world.pick)] : []).filter(x => WORLDS.some(w => w[0] === x)).slice(0, 3)};
+  /* раньше миры выбирали без главного: там «Детектив» рядом с другим миром был настроением */
+  if (d.world?.main === true) f.world.main = true; else if (f.world.pick[0] === 'detective' && f.world.pick.length > 1) f.world.pick.push(f.world.pick.shift());
   if (Array.isArray(d.players) && d.players.length) f.players = d.players.slice(0, 12).map(p => ({...person(), ...take(p, [{k: 'name'}, LVL, ...PERSON]), id: typeof p?.id === 'string' && /^[a-z0-9]{1,12}$/.test(p.id) ? p.id : uid(), hero: take(p?.hero, HERO)}));
   f.gm = d.gm === 'ext' || f.players.some(p => p.id === d.gm) ? d.gm : ''; f.play = take(d.play, PLAY); f.story = take(d.story, STORY); f.rest = text(d.rest, 200000);
   if (d.consent === true) f.consent = true; if (d.del === true) f.del = true;
@@ -127,7 +131,7 @@ export function toText(b) {
   const rows = (o, qs) => qs.map(q => { let v = Array.isArray(o[q.k]) ? o[q.k].join(', ') : String(o[q.k] ?? '').trim(); if (q.t === 'd') v = v.split('-').reverse().join('.'); return [q.l[0], [v, (q.own && o[q.k + '_own'] || '').trim()].filter(Boolean).join('; ')] });
   const ps = b.players.filter(p => named(p) || p.age), gm = b.players.find(p => p.id === b.gm), name = p => named(p) || 'Участник';
   const secs = [['Событие', [['Как вас зовут?', b.client.name || ''], ['Как с вами связаться?', contacts(b.client).map(c => c[1] + ' ' + c[2]).join(', ')], ...rows(b.event, EVENT)]],
-    ['Мир', [['Мир', b.world.pick.map(k => WORLDS.find(w => w[0] === k)[1]).join(' + ')], ...rows(b.world, WORLD)]],
+    ['Мир', [['Мир', b.world.pick.map(k => WORLDS.find(w => w[0] === k)[1]).join(' + ')], ['Основной мир', b.world.pick.length > 1 ? WORLDS.find(w => w[0] === b.world.pick[0])[1] : ''], ...rows(b.world, WORLD)]],
     ...ps.map(p => [name(p), rows(p, PERSON)]),
     ...ps.filter(p => Object.keys(p.hero).length).map(p => ['Герой: ' + (p.hero.name || name(p)), [['Играет', name(p)], ...rows(p.hero, HERO.slice(1)), ['Сложность', level(p)]]]),
     ['Как играем', [['Ведущий первой игры', gm ? name(gm) : b.gm === 'ext' ? 'Нужен ведущий со стороны' : ''], ...rows(b.play, PLAY)]], ['История', rows(b.story, STORY)]];
@@ -158,7 +162,7 @@ export function fromText(src) {
       const grab = (k, re) => { const m = c.match(re); if (m) { b.client[k] = (m[1] ?? m[0]).trim(); c = c.replace(m[0], ' ') } };
       grab('email', /(?:почта\s+)?([\w.+-]+@[\w-]+\.[\w.-]*\w)/i); grab('viber', /(?:viber|вайбер)[\s:]*(\+?\d[\d\s()-]{6,}\d)/i); grab('telegram', /(?:telegram|телеграм+)[\s:]*(@?\w{4,}|\+?\d[\d\s()-]{6,}\d)/i); grab('telegram', b.client.telegram ? /$^/ : /@\w{4,}/); grab('phone', /(?:телефон\s+)?(\+?\d[\d\s()-]{6,}\d)/i);
       if (/[\p{L}\d]/u.test(c)) rest.push('Как с вами связаться? ' + c.replace(/\s+/g, ' ').replace(/^[\s,]+|[\s,]+$/g, ''));
-    } else if (sec.t === 'МИР') { b.world.pick = val(sec, 'Мир').split(' + ').map(n => WORLDS.find(w => w[1] === n)?.[0]).filter(Boolean); read(sec, WORLD, b.world) }
+    } else if (sec.t === 'МИР') { b.world.pick = val(sec, 'Мир').split(' + ').map(n => WORLDS.find(w => w[1] === n)?.[0]).filter(Boolean); if (val(sec, 'Основной мир')) b.world.main = true; read(sec, WORLD, b.world) }
     else if (sec.t === 'КАК ИГРАЕМ') { game = true; b.gmName = val(sec, 'Ведущий первой игры'); val(sec, 'Смена ведущего'); read(sec, PLAY, b.play) }
     else if (sec.t === 'ИСТОРИЯ') { game = true; read(sec, STORY, b.story) }
     else if (sec.t.startsWith('ГЕРОЙ: ')) game = true;
@@ -175,7 +179,7 @@ export function fromText(src) {
 }
 /* То, что нужно промптам для картинок */
 export const forArt = b => isEmpty(b) ? null : {
-  worlds: b.world.pick.map(k => WORLDS.find(w => w[0] === k)[1]), own: b.world.custom || '', mood: (b.world.mood || []).join(', '), taboo: [...(b.world.taboo || []), b.world.taboo_own || ''].join(', '),
+  worlds: b.world.pick.map(k => WORLDS.find(w => w[0] === k)[1]), own: b.world.custom || '', with: b.world.with || '', like: b.world.like || '', mood: (b.world.mood || []).join(', '), taboo: [...(b.world.taboo || []), b.world.taboo_own || ''].join(', '),
   goal: b.story.goal || b.story.goal_wish || '', villain: b.story.villain || b.story.villain_wish || '', npc: b.story.npc || '',
   players: b.players.filter(p => named(p)).map(p => ({name: named(p), age: parseInt(p.age) || 0, kind: p.kind || '', look: p.look || '', like: p.lookMode || '', hero: p.hero.name || named(p), role: p.hero.role || '', item: p.hero.item || '', traits: (p.hero.traits || []).map(v => HERO.find(q => q.k === 'traits').o.find(o => o[0] === v)?.[1].toLowerCase() || v).join(', ')}))
 };
@@ -220,12 +224,13 @@ export function drawStep(box, b, pos, opt) {
     };
     const edit = () => {
       shut?.(); shut = view; const was = keys.map(([o, k]) => structuredClone(o[k]));
-      const close = () => { shut = null; view(true) }, undo = () => { keys.forEach(([o, k], j) => { if (was[j] === undefined) delete o[k]; else o[k] = was[j] }); changed(); if (pos.step === 2) redraw(); close() };
+      /* смена основного мира меняет и соседний ответ */
+      const close = () => { shut = null; for (const x of box.querySelectorAll('.ans')) if (x !== row) x.show(); view(true) }, undo = () => { keys.forEach(([o, k], j) => { if (was[j] === undefined) delete o[k]; else o[k] = was[j] }); changed(); if (pos.step === 2) redraw(); close() };
       row.className = 'ans on'; row.replaceChildren(make(), h('div', {class: 'acts'}, h('button', {type: 'button', class: 'btn sm dark', onclick: close}, t('done')), h('button', {type: 'button', class: 'btn sm', onclick: undo}, t('undo'))));
       row.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); undo() } else if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); close() } };
       (row.querySelector('.pick[aria-pressed=true]') || row.querySelector('input,textarea,.pick'))?.focus();
     };
-    view(); return row;
+    row.show = view; view(); return row;
   };
   const said = (o, q) => [q.o ? [o[q.k] ?? []].flat().map(v => q.o.find(x => x[0] === v)?.[i] || v).join(', ') : q.t === 'd' && o[q.k] ? new Date(o[q.k] + 'T12:00').toLocaleDateString(LANGS[i][0], {day: 'numeric', month: 'long', year: 'numeric'}) : String(o[q.k] ?? '').trim(), q.own && o[q.k + '_own']].filter(Boolean).join(', ');
   const field = (o, q, bad) => block(q.l[i], () => said(o, q), [[o, q.k], ...q.own ? [[o, q.k + '_own']] : []], () => ask(o, q, bad)), pair = (...kids) => still ? kids : h('div', {class: 'two'}, kids);
@@ -245,10 +250,23 @@ export function drawStep(box, b, pos, opt) {
   const people = () => h('div', {class: 'picks who', role: 'group', 'aria-label': t('steps', 2)}, b.players.map((p, j) => h('button', {type: 'button', class: 'pick', 'aria-pressed': String(j === pos.cur), onclick: () => { pos.cur = j; redraw(); box.querySelectorAll('.who .pick')[j]?.focus({preventScroll: true}) }}, name(p, j))),
     pos.step === 2 && b.players.length < 12 && h('button', {type: 'button', class: 'pick add', onclick: () => { b.players.push(person()); pos.cur = b.players.length - 1; if (read) pos.all = true; changed(); redraw(); box.querySelector('.two input')?.focus() }}, '+ ' + t('add')));
   const p = b.players[pos.cur], gm = () => block(t('gm'), () => b.gm === 'ext' ? t('ext') : b.players.some(x => x.id === b.gm) ? name(b.players.find(x => x.id === b.gm), b.players.findIndex(x => x.id === b.gm)) : '', [[b, 'gm']], () => { const id = 'b' + ++n; return h('div', {class: 'q'}, h('div', {class: 'lab', id}, t('gm')), h('p', {class: 'hint'}, t('gmh')), chips([...b.players.map((x, j) => [x.id, name(x, j)]), ['ext', t('ext')]], v => b.gm === v, v => b.gm = b.gm === v ? '' : v, id)) });
+  /* pick: первый мир основной, остальные дают элементы */
+  const worldName = k => WORLDS.find(w => w[0] === k)?.[i + 1];
+  const mainWorld = () => { const id = 'b' + ++n; return h('div', {class: 'duo'}, h('div', {class: 'q'}, h('div', {class: 'lab', id}, t('world')), chips(WORLDS.map(w => [w[0], w[i + 1]]), v => b.world.pick[0] === v, v => {
+    const [now, ...also] = b.world.pick; b.world.main = true;
+    b.world.pick = now === v ? [] : v === 'any' ? [v] : [v, ...also.filter(x => x !== v)]; queueMicrotask(refreshAlso);
+  }, id)), ask(b.world, WORLD[0], miss && !b.world.pick.length)) };
+  const alsoWorlds = () => { const e = h('div', {class: 'q', 'data-also': true}); fillAlso(e); return e };
+  const fillAlso = e => {
+    const id = 'b' + ++n, main = b.world.pick[0], ready = main && main !== 'any';
+    e.replaceChildren(h('div', {class: 'lab', id}, t('also')), h('p', {class: 'hint'}, t(ready ? 'alsoh' : 'alsono')),
+      ...ready ? [chips(WORLDS.filter(w => w[0] !== 'any' && w[0] !== main).map(w => [w[0], w[i + 1]]), v => b.world.pick.indexOf(v) > 0, v => { const also = b.world.pick.slice(1); b.world.main = true; b.world.pick = [main, ...(also.includes(v) ? also.filter(x => x !== v) : [...also, v].slice(-2))] }, id)] : []);
+  };
+  const refreshAlso = () => { const e = box.querySelector('[data-also]'); if (e) fillAlso(e) };
   let sure = 0;
   const VIEW = [
     () => [!noClient && h('div', {class: 'grp'}, field(b.client, {k: 'name', l: UI.you}, miss), h('div', {class: 'q'}, h('div', {class: 'lab'}, t('contact')), h('p', {class: 'hint' + (miss && !contacts(b.client).length ? ' fa' : '')}, t('one')), h('div', {class: 'two'}, all(b.client, CONTACT.map(q => ({...q, on: () => box.querySelector('.hint').classList.toggle('fa', !!miss && !contacts(b.client).length)})))))), h('div', {class: 'grp'}, all(b.event, EVENT))],
-    () => [h('div', {class: 'grp'}, block(t('world'), () => [...b.world.pick.map(k => WORLDS.find(w => w[0] === k)[i + 1]), b.world.custom].filter(Boolean).join(' + '), [[b.world, 'pick'], [b.world, 'custom']], () => { const id = 'b' + ++n; return h('div', {class: 'duo'}, h('div', {class: 'q'}, h('div', {class: 'lab', id}, t('world'), h('small', {}, ' ' + t('many'))), chips(WORLDS.map(w => [w[0], w[i + 1]]), v => b.world.pick.includes(v), v => { const a = b.world.pick; b.world.pick = a.includes(v) ? a.filter(x => x !== v) : v === 'any' ? ['any'] : [...a.filter(x => x !== 'any'), v].slice(-3) }, id)), ask(b.world, WORLD[0], miss && !b.world.pick.length)) })), h('div', {class: 'grp'}, all(b.world, WORLD.slice(1)))],
+    () => [h('div', {class: 'grp'}, block(t('world'), () => [worldName(b.world.pick[0]), b.world.custom].filter(Boolean).join(' + '), [[b.world, 'pick'], [b.world, 'custom']], mainWorld), block(t('also'), () => b.world.pick.slice(1).map(worldName).join(', '), [[b.world, 'pick']], alsoWorlds), field(b.world, WORLD[1])), h('div', {class: 'grp'}, all(b.world, WORLD.slice(2)))],
     () => [people(), h('div', {class: 'grp'}, pair(field(p, {k: 'name', l: UI.pname, on: () => { box.querySelectorAll('.who .pick')[pos.cur].textContent = name(p, pos.cur) }}, miss), field(p, PERSON[0], miss)), all(p, PERSON.slice(1)), extra?.(p),
       !still && b.players.length > 1 && h('button', {type: 'button', class: 'btn sm', onclick: e => { if (!sure) { sure = 1; e.target.textContent = t('sure'); return } b.players.splice(pos.cur, 1); if (b.gm === p.id) b.gm = ''; changed(); redraw() }}, t('del')))],
     () => [people(), h('div', {class: 'grp'}, all(p.hero, HERO), field(p, LVL)), h('div', {class: 'grp'}, h('h3', {}, t('play')), gm(), all(b.play, PLAY))],

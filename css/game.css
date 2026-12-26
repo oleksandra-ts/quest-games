@@ -568,3 +568,19 @@ body.frozen[data-view=hero] #bg img,body.frozen[data-view=pick] #bg img{filter:s
 .cph,.abc{display:block;margin-top:10px;overflow-wrap:anywhere}.cph{font:800 18px/1.5 Nunito,sans-serif;letter-spacing:.1em;color:#fff}.abc{font-size:13px;letter-spacing:.06em;color:#b9c9ea}
 .sus{display:grid;gap:8px;margin:8px 0}.sus p{margin:0;padding:8px 12px;border-radius:12px;border:1px solid #8cc8ff2a;background:#040a1866}.sus b{color:#fff}.sus .thief{border-color:var(--gold)}
 .hft{padding:12px 20px 18px}.hft .btn{width:100%;min-height:48px;font-size:16px}
+
+/* отметка «Я ведущий» при выборе героя */
+.lead{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;margin-top:10px;padding:4px 2px;border:0;background:none;color:#fff;text-align:left}
+.lead i{flex:none;position:relative;width:46px;height:26px;border-radius:999px;background:#040a18aa;box-shadow:inset 0 0 0 1.5px #ffffff66;transition:background .2s}
+.lead i::after{content:"";position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:50%;background:#cfe0ff;transition:transform .2s}
+.lead[aria-checked=true] i{background:color-mix(in srgb,var(--acc) 70%,#040a18);box-shadow:inset 0 0 0 1.5px var(--acc),0 0 14px color-mix(in srgb,var(--acc) 55%,transparent)}
+.lead[aria-checked=true] i::after{transform:translateX(20px);background:#fff}
+.lead b{display:block;font-size:15px}
+.lead small{display:block;color:#c6d2f2;font-size:13px;line-height:1.3}
+.lead+.btn{margin-top:4px}
+.leadn{margin:12px 0 4px;color:#c6d2f2;font-size:14.5px;line-height:1.4}.leadn b{color:#fff}
+.av.gone img{filter:grayscale(1);opacity:.4}
+.who{padding-bottom:14px;margin-bottom:6px;border-bottom:1px solid #ffffff22}
+.who .hint{margin:4px 0 0}
+.who .chip{min-height:44px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:800}
+@media(prefers-reduced-motion:reduce){.lead i,.lead i::after{transition:none}}

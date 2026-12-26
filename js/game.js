@@ -21,8 +21,13 @@ const PL=pack.player,HOST=pack.host||null,W={...WORDS,...PL.words};
 Object.assign(IC,PL.icons);
 const H=Object.fromEntries(PL.heroes.map(h=>[h.id,h])),ORDER=PL.heroes.map(h=>h.id);
 const STATS=PL.stats||['Сила','Ловкость','Смекалка'],SIC=['psw','bolt','bulb'];
-let LOCS=HOST?HOST.locs:pack.locs,CLUES=HOST?HOST.clues:pack.clues,GIFTS=HOST?HOST.gifts||{}:pack.gifts;
-const SC=HOST?HOST.scenes:[],FOES=HOST?HOST.foes:[],HINT=HOST?HOST.hints||{}:{};
+/* Герой ведущего (в игре включено PL.hostHero): он выбывает, и тексты меняются.
+   Метка [[id:пока герой в игре|если он выбыл]], id * значит любой герой. */
+let out=null;
+const tok=s=>s.includes('[[')?s.replace(/\[\[([\w*]+):([\s\S]*?)\|([\s\S]*?)\]\]/g,(_,id,a,b)=>(id==='*'?out:id===out)?b:a).replace(/<li><\/li>|<p><\/p>/g,''):s;
+const cook=x=>typeof x==='string'?tok(x):Array.isArray(x)?x.map(cook).filter((v,i)=>v!==''||x[i]===''):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,cook(v)])):x;
+const SRC=HOST?{locs:HOST.locs,clues:HOST.clues,gifts:HOST.gifts||{},scenes:HOST.scenes,foes:HOST.foes,hints:HOST.hints||{},rules:HOST.rules}:{locs:pack.locs,clues:pack.clues,gifts:pack.gifts,scenes:[],foes:[],hints:{},rules:[]};
+let LOCS,CLUES,GIFTS,SC,FOES,HINT,RULES;
 const TABS=[['hero','Герой','Hero','hero'],['map','Путь','Map','map'],['roll','Бросок','Dice','dice'],['clues','Улики','Clues','glass']];
 
 const KEY='quest-player-'+gameId;
@@ -32,10 +37,21 @@ const P=()=>{const id=st.hero;st.p[id]??={stat:1,bon:[],view:null,last:null,open
 /* общее состояние игры: его меняет ведущий, видят все устройства */
 const freshG=()=>({at:0,max:0,cl:[],h:Object.fromEntries(ORDER.map(id=>[id,{fl:3,used:false,rr:H[id].rr||0,gift:''}]))});
 let G=structuredClone(pack.state),online=true;
+/* Отметка «ведущий» хранится в числе перебросов героя: столько в игре не бывает, а база принимает его только от ведущего */
+const HOSTING=9;
+function sync(){out=PL.hostHero?ORDER.find(id=>G.h[id].rr===HOSTING)||null:null;
+ const x=PL.hostHero?cook(SRC):SRC;LOCS=x.locs;CLUES=x.clues;GIFTS=x.gifts;SC=x.scenes;HINT=x.hints;RULES=x.rules;FOES=out?x.foes.map(f=>({...f,need:f.needOut||f.need})):x.foes}
+const team=()=>ORDER.filter(id=>id!==out);
+const giftHero=()=>HOST.giftHero===out?team()[0]:HOST.giftHero;
+/* id: чей герой у ведущего, null: ведёт не герой */
+function setOut(id){if(id===out)return;
+ const h={};if(out)h[out]={rr:H[out].rr||0};if(id)h[id]={rr:HOSTING,fl:3,used:false,gift:''};
+ for(const k in h)Object.assign(G.h[k],h[k]);link.host({h});sync()}
+sync();
 const num=(x,d,lo,hi)=>Number.isInteger(x)&&x>=lo&&x<=hi?x:d;
 /* свои изменения видны сразу, на сервер уходят по порядку */
 const link=api.link(pack.ver,{host:!!HOST,
- onState(d){const was=G.at;G=structuredClone(d.state);if(!HOST){LOCS=d.locs;CLUES=d.clues;GIFTS=d.gifts}if(G.at!==was&&!st.gm)burst();render()},
+ onState(d){const was=G.at;G=structuredClone(d.state);if(!HOST){SRC.locs=d.locs;SRC.clues=d.clues;SRC.gifts=d.gifts}sync();if(G.at!==was&&!st.gm)burst();render()},
  onOnline(v){if(online!==v){online=v;netLabel()}},onLogout});
 function setLoc(at,reset){G.at=at;G.max=reset?at:Math.max(G.max,at);link.host({loc:{at:G.at,max:G.max}})}
 function setHero(id,patch){Object.assign(G.h[id],patch);st.gm?link.host({h:{[id]:patch}}):link.player(id,patch)}
@@ -54,8 +70,10 @@ const gflakes=(id,n)=>[0,1,2,3,4].slice(0,Math.max(3,n)).map(k=>`<button class="
 
 function renderPick(){
  const k=st.cand,h=H[k];theme(k);setBg(k);
- $('avs').innerHTML=ORDER.map(x=>`<button class="av" aria-pressed="${x===k}" data-cand="${x}" aria-label="${H[x].name}"><img src="${art(x)}" alt=""></button>`).join('');
- $('pInfo').innerHTML=`<div class="sp"><div><div class="nm">${h.name}</div><div class="tt">${h.title}</div>${G.h[k].fl?'':`<span class="frzt">❄ ${froz(k)}</span>`}<div class="abil"><div class="rune">${IC[h.ab[2]]}</div><div><b>${h.ab[0]}</b><small>${h.ab[1]}</small></div></div></div><div class="pbars">${bars(h)}</div><div class="sbars psb">${h.s.map((v,i)=>`<div class="sb"><span class="gem">${ic(SIC[i])}</span><div><div class="sl"><span>${STATS[i]}</span><b>${v}</b></div><i style="--w:${v/3*100}%"></i></div></div>`).join('')}</div></div><button class="btn" data-pick="${k}">Играть за ${h.acuse||h.name}</button>`;
+ const lead=!!PL.hostHero&&st.lead===true,gone=k===out;
+ $('avs').innerHTML=ORDER.map(x=>`<button class="av${x===out?' gone':''}" aria-pressed="${x===k}" data-cand="${x}" aria-label="${H[x].name}${x===out?', ведёт игру':''}"><img src="${art(x)}" alt=""></button>`).join('');
+ $('pInfo').innerHTML=`<div class="sp"><div><div class="nm">${h.name}</div><div class="tt">${h.title}</div>${G.h[k].fl?'':`<span class="frzt">❄ ${froz(k)}</span>`}<div class="abil"><div class="rune">${IC[h.ab[2]]}</div><div><b>${h.ab[0]}</b><small>${h.ab[1]}</small></div></div></div><div class="pbars">${bars(h)}</div><div class="sbars psb">${h.s.map((v,i)=>`<div class="sb"><span class="gem">${ic(SIC[i])}</span><div><div class="sl"><span>${STATS[i]}</span><b>${v}</b></div><i style="--w:${v/3*100}%"></i></div></div>`).join('')}</div></div>${gone?`<p class="leadn" role="status"><b>${h.name} не участвует:</b> этот человек сегодня ведёт игру</p>${HOST?`<button class="btn" data-back>Вернуть в историю</button>`:''}`
+  :`${PL.hostHero?`<button class="lead" role="switch" aria-checked="${lead}" data-lead><i aria-hidden="true"></i><span><b>Я ведущий</b><small>${lead?`${h.name} выйдет из истории`:'Отметь, если ведёшь игру'}</small></span></button>`:''}<button class="btn" data-pick="${k}">${lead?'Вести игру':`Играть за ${h.acuse||h.name}`}</button>`}`;
 }
 
 let skTip=null;
@@ -107,6 +125,7 @@ function renderKp(){
 function netLabel(){const t=online===true?['on','● '+W.link]:online===false?['off','Нет связи — только это устройство']:['','Подключение…'];for(const id of ['net','net2']){const el=$(id);el.className='net '+t[0];el.textContent=t[1];el.title=t[1]}}
 function render(){
  netLabel();document.body.classList.toggle('frozen',!st.gm&&G.h[st.hero||st.cand].fl===0);
+ if(!st.gm&&out&&st.hero===out){st.cand=out;st.hero=null;setHash()}
  $('gmv').hidden=!st.gm;
  if(st.gm){document.body.dataset.view='gm';$('pick').hidden=true;$('app').hidden=true;
   const r=document.documentElement.style;r.setProperty('--acc','#4fd0ff');r.setProperty('--acc2','#8b7bff');setBgUrl(MAP);renderGm();save();return}
@@ -130,7 +149,7 @@ const gst=()=>{st.g??={sc:0,done:{},foe:FOES[0].k};const g=st.g;if(!g.f||typeof 
 /* счёт боя: h — успехи, r — номер круга */
 const fst=k=>{const f=gst().f,x=f[k]&&typeof f[k]==='object'?f[k]:{};return f[k]={h:num(x.h,0,0,9),r:num(x.r,1,1,99)}};
 const froz=id=>H[id].frozen||W.frozen;
-function flakeBar(note,all){return `<div class="act"><div class="ah">${W.toks} отваги</div>${note?`<div class="an">${note}</div>`:''}<div class="fbg">${ORDER.map(id=>{const h=H[id],n=G.h[id].fl;return `<div class="fbt${n?'':' ice'}" style="--hc:${h.acc}"><div class="tp"><span class="ava"><img src="${art(id)}" alt=""></span><span class="n">${ic('flake')}${n}</span></div><span class="nmx">${h.name}</span>${n?'':`<span class="st">${froz(id)}</span>`}<div class="bb"><button class="btn ghost pm" data-gpm="${id}:-1" aria-label="${h.name}: минус ${W.tok.toLowerCase()}"${n?'':' disabled'}>−</button><button class="btn ghost pm" data-gpm="${id}:1" aria-label="${h.name}: плюс ${W.tok.toLowerCase()}"${n<5?'':' disabled'}>+</button></div></div>`}).join('')}</div>${all?'<div class="grow"><button class="btn" data-gall>+1 '+W.tok.toLowerCase()+' всем</button></div>':''}</div>`}
+function flakeBar(note,all){return `<div class="act"><div class="ah">${W.toks} отваги</div>${note?`<div class="an">${note}</div>`:''}<div class="fbg">${team().map(id=>{const h=H[id],n=G.h[id].fl;return `<div class="fbt${n?'':' ice'}" style="--hc:${h.acc}"><div class="tp"><span class="ava"><img src="${art(id)}" alt=""></span><span class="n">${ic('flake')}${n}</span></div><span class="nmx">${h.name}</span>${n?'':`<span class="st">${froz(id)}</span>`}<div class="bb"><button class="btn ghost pm" data-gpm="${id}:-1" aria-label="${h.name}: минус ${W.tok.toLowerCase()}"${n?'':' disabled'}>−</button><button class="btn ghost pm" data-gpm="${id}:1" aria-label="${h.name}: плюс ${W.tok.toLowerCase()}"${n<5?'':' disabled'}>+</button></div></div>`}).join('')}</div>${all?'<div class="grow"><button class="btn" data-gall>+1 '+W.tok.toLowerCase()+' всем</button></div>':''}</div>`}
 function powBar(ids){return `<div class="act"><div class="ah">Особые силы · отметьте, если использована</div><div class="acts" style="margin:0">${ids.map(id=>{const u=G.h[id].used;return `<button class="chip${u?' on':''}" data-gused="${id}" aria-pressed="${u}">${u?'✓ ':''}${H[id].name}: ${H[id].ab[0]}</button>`}).join('')}</div></div>`}
 function fightBox(k){const f=FOES.find(x=>x.k===k),x=fst(k);return `<div class="fgt"><div class="rw"><b>Круг ${x.r}</b><button class="btn ghost pm" data-ground="${k}:-1" aria-label="Предыдущий круг"${x.r>1?'':' disabled'}>−</button><button class="btn ghost" data-ground="${k}:1">Следующий</button></div>${f.need?`<div class="rw"><b>Успехи</b><div class="pips" role="img" aria-label="${x.h} из ${f.need}">${Array.from({length:f.need},(_,i)=>`<span class="pip${i<x.h?' on':''}"></span>`).join('')}</div></div><div class="rw"><button class="btn ghost pm" data-ghit="${k}:-1" aria-label="Убрать успех"${x.h?'':' disabled'}>−</button>${x.h>=f.need?'<span class="here2">★ Победа!</span>':`<button class="btn" data-ghit="${k}:1">+ успех</button>`}</div>`:''}</div>`}
 function rollBox(r){return `<div class="roll"><div class="rh">Бросок: ${r.s}</div>${r.who?`<div class="tip">${r.who}</div>`:''}<div class="o"><span class="ok">6+</span><div>${r.ok}</div><span class="pa">4–5</span><div>${r.pa}</div><span class="fa">≤3</span><div>${r.fa}</div></div></div>`}
@@ -142,7 +161,7 @@ function openHint(k,from){const x=HINT[k];hBack=from;
  $('hTtl').textContent=x.t;
  $('hBody').innerHTML=x.b.map(([t,v,l])=>t==='h'?`<section><h4>${v}</h4>${l.length>1?`<ul class="ask">${l.map(i=>`<li>${i}</li>`).join('')}</ul>`:`<p>${l[0]}</p>`}</section>`
   :t==='list'?`<ol class="ask">${v.map(i=>`<li>${i}</li>`).join('')}</ol>`
-  :t==='do'?`<section><h4>${HT.do}</h4><div class="hdo">${v.map(([id,s])=>`<div style="--hc:${H[id].acc}"><span class="ava"><img src="${art(id)}" alt=""></span><p><b>${H[id].name}:</b> ${s}</p></div>`).join('')}</div></section>`
+  :t==='do'?`<section><h4>${HT.do}</h4><div class="hdo">${v.filter(([id])=>id!==out).map(([id,s])=>`<div style="--hc:${H[id].acc}"><span class="ava"><img src="${art(id)}" alt=""></span><p><b>${H[id].name}:</b> ${s}</p></div>`).join('')}</div></section>`
   :`<section class="h-${t}"><h4>${HT[t]}</h4>${t==='say'?`<div class="read">${v}</div>`:t==='ask'?`<p class="hask">«${v}»</p>`:`<p>${v}</p>`}</section>`).join('');
  $('hint').hidden=false;$('hBody').scrollTop=0;document.documentElement.style.overflow='hidden';$('hClose').focus({preventScroll:true})}
 function closeHint(){if($('hint').hidden)return;$('hint').hidden=true;document.documentElement.style.overflow='';hBack?.focus({preventScroll:true});hBack=null}
@@ -159,17 +178,17 @@ function beat(b,i,sid,cur){
  if(b.r)h+=rollBox(b.r);
  if(b.k==='fight')h+=`<div class="act"><div class="ah">Счёт боя: ${FOES.find(f=>f.k===b.foe).nm}</div>${fightBox(b.foe)}</div>`;
  if(b.fl||b.k==='fight'||(b.r&&sid!=='prep'))h+=flakeBar(b.fl,b.all);
- if(b.k==='fight')h+=powBar(ORDER);else if(b.pw)h+=powBar(b.pw);
+ if(b.k==='fight')h+=powBar(team());else if(b.pw)h+=powBar(b.pw);
  if(b.k==='places')h+=b.o.map((p,j)=>`<div class="place"><h4>${p.p}${hq(id+'/'+j)}</h4>${p.x}${p.r?rollBox(p.r):''}${p.r||p.fl?flakeBar(p.fl):''}${p.c?`<div class="acts">${clueBtn(p.c)}</div>`:''}${p.gift?giftBar():''}</div>`).join('');
  let acts='';
  if(b.c)acts+=clueBtn(b.c);
  acts+=`<button class="btn${dn?' ghost':''}" data-gdone="${id}">${dn?'Вернуть шаг':'Готово, дальше'}</button>`;
  return h+`<div class="acts">${acts}</div></article>`;
 }
-function giftBar(){const cur=G.h[HOST.giftHero].gift;return `<div class="acts">${(HOST.giftOrder||Object.keys(GIFTS)).map(k=>[k,GIFTS[k]]).map(([k,v])=>`<button class="btn${cur===k?'':' ghost'}" data-ggift="${k}">${cur===k?'✓ ':''}${v[1]}</button>`).join('')}</div>`}
+function giftBar(){const cur=G.h[giftHero()].gift;return `<div class="acts">${(HOST.giftOrder||Object.keys(GIFTS)).map(k=>[k,GIFTS[k]]).map(([k,v])=>`<button class="btn${cur===k?'':' ghost'}" data-ggift="${k}">${cur===k?'✓ ':''}${v[1]}</button>`).join('')}</div>`}
 function renderGm(){
  const g=gst(),sc=SC[g.sc];
- const fz=ORDER.filter(id=>!G.h[id].fl).length;$('gCnt').hidden=!fz;$('gCnt').textContent='❄ '+fz;$('gCnt').setAttribute('aria-label','Заморожено героев: '+fz);
+ const fz=team().filter(id=>!G.h[id].fl).length;$('gCnt').hidden=!fz;$('gCnt').textContent='❄ '+fz;$('gCnt').setAttribute('aria-label','Заморожено героев: '+fz);
  $('gSteps').innerHTML=SC.map((x,i)=>{const f=x.beats.every((b,j)=>g.done[x.id+'-'+j]);return `<button class="${f?'fin':''}" aria-current="${i===g.sc}" data-gstep="${i}">${x.nm}</button>`}).join('');
  const curI=sc.beats.findIndex((b,i)=>!g.done[sc.id+'-'+i]);
  const locs=sc.locs||[];
@@ -177,9 +196,10 @@ function renderGm(){
  $('gScene').innerHTML=`<div class="sch"><h2>${sc.nm}</h2><p class="meta">Примерно ${sc.time}</p></div><div class="goal"><b>Цель сцены:</b> ${sc.goal}</div>${locRow}${sc.beats.map((b,i)=>beat(b,i,sc.id,i===curI)).join('')}
   <div class="nextsc">${g.sc>0?`<button class="btn ghost" data-gstep="${g.sc-1}">← ${SC[g.sc-1].nm}</button>`:'<span></span>'}${g.sc<SC.length-1?`<button class="btn" data-gstep="${g.sc+1}">${SC[g.sc+1].nm} →</button>`:''}</div>`;
  $('gLoc').innerHTML=`<div class="gloc"><small>${LOCS[G.at].ch}</small><b>${LOCS[G.at].nm}</b></div><div class="grow"><button class="btn ghost pm" data-gmove="-1" aria-label="Назад"${G.at===0?' disabled':''}>←</button><button class="btn ghost pm" data-gmove="1" aria-label="Дальше"${G.at===LOCS.length-1?' disabled':''}>→</button></div>`;
- $('gHeroes').innerHTML=ORDER.map(id=>{const h=H[id],s2=G.h[id];return `<div class="gh" style="--hc:${h.acc}"><div class="ava"><img src="${art(id)}" alt=""></div><div><b>${h.name}</b>${s2.fl?'':` <span class="frzt">❄ ${froz(id)}</span>`}
+ $('gRules').innerHTML=RULES.map(r=>`<p>${r}</p>`).join('');
+ $('gHeroes').innerHTML=(PL.hostHero?`<div class="who"><b>Кто ведёт игру</b><p class="hint">Герой ведущего выходит из истории, и сценарий меняется.</p><div class="acts">${[['','Не герой'],...ORDER.map(id=>[id,H[id].name])].map(([id,n])=>`<button class="chip${(out||'')===id?' on':''}" data-gout="${id}" aria-pressed="${(out||'')===id}">${n}</button>`).join('')}</div></div>`:'')+team().map(id=>{const h=H[id],s2=G.h[id];return `<div class="gh" style="--hc:${h.acc}"><div class="ava"><img src="${art(id)}" alt=""></div><div><b>${h.name}</b>${s2.fl?'':` <span class="frzt">❄ ${froz(id)}</span>`}
   <div class="fls"><button class="btn ghost pm" data-gpm="${id}:-1" aria-label="Минус ${W.tok.toLowerCase()}">−</button>${gflakes(id,s2.fl)}<button class="btn ghost pm" data-gpm="${id}:1" aria-label="Плюс ${W.tok.toLowerCase()}">+</button></div>
-  <div class="tg">${h.ab[0]}: <button class="chip${s2.used?' on':''}" data-gused="${id}">${s2.used?'использована':'не использована'}</button>${id===HOST.giftHero?`<span style="flex-basis:100%">${PL.giftLabel||'Подарок'}: <b style="font:800 14px Nunito,sans-serif">${GIFTS[s2.gift]?.[1]||'ещё нет'}</b></span>`:''}${h.rr?` Перебросы: <button class="btn ghost pm" data-grr="${id}:-1">−</button><b style="font-size:16px">${s2.rr}</b><button class="btn ghost pm" data-grr="${id}:1">+</button>`:''}</div></div></div>`}).join('');
+  <div class="tg">${h.ab[0]}: <button class="chip${s2.used?' on':''}" data-gused="${id}">${s2.used?'использована':'не использована'}</button>${id===giftHero()?`<span style="flex-basis:100%">${PL.giftLabel||'Подарок'}: <b style="font:800 14px Nunito,sans-serif">${GIFTS[s2.gift]?.[1]||'ещё нет'}</b></span>`:''}${h.rr?` Перебросы: <button class="btn ghost pm" data-grr="${id}:-1">−</button><b style="font-size:16px">${s2.rr}</b><button class="btn ghost pm" data-grr="${id}:1">+</button>`:''}</div></div></div>`}).join('');
  const fo=FOES.find(f=>f.k===g.foe)||FOES[0];
  $('gFight').innerHTML=`<div class="foes">${FOES.map(f=>`<button class="chip${f.k===fo.k?' on':''}" data-gfoe="${f.k}">${f.nm}</button>`).join('')}</div>
   <div style="margin-top:12px">${fightBox(fo.k)}</div><p class="hint">${fo.note}</p>`;
@@ -194,19 +214,20 @@ const cycle=d=>{st.cand=ORDER[(ORDER.indexOf(st.cand)+d+ORDER.length)%ORDER.leng
 
 document.addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
- if(t.id==='toGm'){if(!HOST){askHost();return}st.gm=true;setHash();render();scrollTo({top:0});return}
+ if(t.id==='toGm'){if(!HOST){wish(null);askHost();return}st.gm=true;setHash();render();scrollTo({top:0});return}
  if(t.id==='gFab'){gPanel(true);return}
  if(t.id==='gClose'){gPanel(false);return}
  if(t.id==='gmExit'){gPanel(false);st.gm=false;setHash();render();return}
  if(d.hint){openHint(d.hint,t);return}
  if(d.gsel!==undefined){gSel=+d.gsel;renderGm();return}
- if(d.ggift){setHero(HOST.giftHero,{gift:G.h[HOST.giftHero].gift===d.ggift?'':d.ggift});render();return}
+ if(d.gout!==undefined){setOut(d.gout||null);render();return}
+ if(d.ggift){setHero(giftHero(),{gift:G.h[giftHero()].gift===d.ggift?'':d.ggift});render();return}
  if(d.gstep!==undefined){gst().sc=+d.gstep;render();scrollTo({top:0});return}
  if(d.gdone){const g=gst();g.done[d.gdone]=!g.done[d.gdone];render();if(g.done[d.gdone]){const sc=SC[g.sc],i=sc.beats.findIndex((b,j)=>!g.done[sc.id+'-'+j]);if(i>=0)$('b-'+sc.id+'-'+i)?.scrollIntoView({block:'start',behavior:'smooth'})}return}
  if(d.gfoe){const g=gst();g.foe=d.gfoe;render();return}
  if(d.ghit){const [k,dl]=d.ghit.split(':'),x=fst(k),need=FOES.find(f=>f.k===k).need;gst().foe=k;x.h=Math.max(0,Math.min(need,x.h+ +dl));if(x.h===need&&+dl>0)burst();render();return}
  if(d.ground){const [k,dl]=d.ground.split(':'),x=fst(k);gst().foe=k;x.r=Math.max(1,x.r+ +dl);render();return}
- if(d.gall!==undefined){for(const id of ORDER)setHero(id,{fl:Math.min(5,G.h[id].fl+1)});burst();render();return}
+ if(d.gall!==undefined){for(const id of team())setHero(id,{fl:Math.min(5,G.h[id].fl+1)});burst();render();return}
  if(d.gmoveto!==undefined){setLoc(+d.gmoveto);burst();render();return}
  if(d.gmove!==undefined){const to=d.gmove==='sel'?(gSel??G.at):Math.min(LOCS.length-1,Math.max(0,G.at+ +d.gmove));if(to!==G.at){setLoc(to);burst()}gSel=null;render();return}
  if(d.gfl){const [id,k]=d.gfl.split(':');const n=G.h[id].fl===+k+1?+k:+k+1;setHero(id,{fl:n});render();return}
@@ -215,9 +236,14 @@ document.addEventListener('click',e=>{
  if(d.grr){const [id,dl]=d.grr.split(':');setHero(id,{rr:Math.min(H[id].rr,Math.max(0,G.h[id].rr+ +dl))});render();return}
  if(d.gclue!==undefined){const i=+d.gclue;setClues(G.cl.includes(i)?G.cl.filter(x=>x!==i):[...G.cl,i]);render();return}
  if(t.id==='gReset'){if(!gArmed){gArmed=true;t.textContent='Точно? Нажмите ещё раз';setTimeout(()=>{gArmed=false;if(st.gm)render()},3000);return}
-  gArmed=false;G=freshG();link.host({loc:{at:0,max:0},h:structuredClone(G.h),cl:[]});gSel=null;st.g=null;gPanel(false);render();scrollTo({top:0});return}
+  gArmed=false;const keep=out;G=freshG();if(keep)G.h[keep].rr=HOSTING;sync();link.host({loc:{at:0,max:0},h:structuredClone(G.h),cl:[]});gSel=null;st.g=null;gPanel(false);render();scrollTo({top:0});return}
  if(d.cand){st.cand=d.cand;render();return}
  if(d.step){cycle(+d.step);return}
+ if(d.lead!==undefined){st.lead=!st.lead;render();document.querySelector('[data-lead]')?.focus({preventScroll:true});return}
+ if(d.back!==undefined){setOut(null);render();return}
+ if(d.pick&&PL.hostHero&&st.lead===true){
+  if(!HOST){wish(d.pick);askHost();return}
+  setOut(d.pick);st.lead=false;st.gm=true;setHash();render();scrollTo({top:0});return}
  if(d.pick){st.hero=d.pick;st.tab='hero';setHash();render();scrollTo({top:0});return}
  if(t.id==='change'){st.cand=st.hero;st.hero=null;setHash();render();return}
  if(d.tab){st.tab=d.tab;render();scrollTo({top:0});return}
@@ -280,6 +306,11 @@ function frame(){
 }
 if(!reduce)requestAnimationFrame(frame);
 
+/* кого отметили ведущим до ввода пароля: после входа страница открывается заново */
+const WISH='quest-lead-'+gameId;
+function wish(id){try{id?sessionStorage.setItem(WISH,id):sessionStorage.removeItem(WISH)}catch(e){}}
+function granted(){if(!HOST||!PL.hostHero)return;let id=null;try{id=sessionStorage.getItem(WISH)}catch(e){}wish(null);if(ORDER.includes(id)){setOut(id);st.lead=false;render()}}
+
 function clean(){
  if(st.g&&(typeof st.g!=='object'||!Number.isInteger(st.g.sc)||st.g.sc<0||st.g.sc>=SC.length||typeof st.g.done!=='object'))st.g=null;
  if(!ORDER.includes(st.hero))st.hero=null;if(!ORDER.includes(st.cand))st.cand=fresh().cand;if(!TABS.some(t=>t[0]===st.tab))st.tab='hero';
@@ -290,6 +321,6 @@ function clean(){
 const start=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.p)st=Object.assign(fresh(),s)}catch(e){}if(!st.p||typeof st.p!=='object')st.p={};clean();fromHash();setHash();render()};
 if(innerWidth<980)document.querySelectorAll('.gside details').forEach((d,i)=>{if(i!==1)d.open=false});
 document.title=PL.title;$('gTitle').textContent=W.panel;$('gSub').textContent=PL.title;$('toGm').textContent=W.panel;$('hWho').textContent=W.advice;$('kpBy').textContent=W.gm+' называет три цифры';
-if(HOST){$('gResetNote').innerHTML=HOST.resetNote;$('gRules').innerHTML=HOST.rules.map(r=>`<p>${r}</p>`).join('')}
-start();link.start();
+if(HOST){$('gResetNote').innerHTML=HOST.resetNote;}
+start();link.start();granted();
 }

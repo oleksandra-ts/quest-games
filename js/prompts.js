@@ -1,4 +1,6 @@
 /* Промпты для картинок: кого рисовать, берём из анкеты и файла игры, шаблоны приходят из базы под ключом автора */
+import {COLORS} from './brief.js?v=20261226-6';
+
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const clean = s => String(s ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 
@@ -8,6 +10,11 @@ const who = p => {
   return !p.age ? ['a woman', 'a man', ''][g] : p.age < 13 ? `${p.age}-year-old ${['girl', 'boy', 'child'][g]}` : p.age < 18 ? `${p.age}-year-old teenage ${['girl', 'boy', 'person'][g]}` : `${['woman', 'man', 'person'][g]}, about ${p.age} years old`;
 };
 const spot = l => { const x = +l.x, y = +l.y, v = y < 34 ? 'upper' : y > 66 ? 'lower' : 'middle', h = x < 34 ? 'left' : x > 66 ? 'right' : 'centre'; return (v === 'middle' && h === 'centre' ? 'centre' : `${v} ${h}`) + ` (about ${Math.round(x)}% from the left, ${Math.round(y)}% from the top)` };
+
+/* Чтобы герои не выходили близнецами: у каждого свой цвет, крой, поза и своя вещь сыщика */
+const CUT = ['long tailored coat with a high collar over a fitted waistcoat', 'hooded cape over a layered tunic with a wide sash', 'short cropped jacket with puffed sleeves over a patterned top', 'loose belted shirt with rolled-up sleeves, one shoulder guard and a scarf', 'asymmetric wrap robe with a shoulder cape', 'sleeveless long vest over a thick knitted sweater', 'double-breasted short coat with wide cuffs', 'poncho over a simple travelling outfit'];
+const POSE = ['calm upright stance, looking closely at something in the hands', 'open welcoming stance, one hand on the hip', 'playful stance, weight on one leg, head slightly tilted', 'energetic stance, one foot forward, ready to run', 'thoughtful stance, hand at the chin', 'proud stance, chin up, arms folded', 'light turn to the side, looking back over the shoulder', 'leaning forward with curiosity'];
+const CLUE = ['a brass magnifying glass', 'a ring of old keys', 'a small notebook covered in sketches', 'a little hand lantern', 'a pocket watch', 'a rolled map', 'a spyglass', 'a pouch of chalk for marking footprints'];
 
 /* Промпт целиком на английском: описание режем на части, русские берём из готовых переводов, недостающие отдаём наверх */
 const RU = /[\u0400-\u04ff]/, LABEL = {'обязательно: ': 'must have: ', 'с собой: ': 'carries: '};
@@ -45,8 +52,15 @@ export function build(kit, own, A, pack) {
   const match = p => { const i = left.findIndex(h => same(h.name, p.hero) || same(h.name, p.name)); return i < 0 ? null : left.splice(i, 1)[0] };
   const pairs = (A?.players || []).map(p => [p, match(p)]);
   if (left.length && left.length === pairs.filter(x => !x[1]).length) for (const x of pairs) x[1] ||= left.shift();
+  /* цвет из анкеты; кому не выбрали, тому первый свободный */
+  const free = COLORS.filter(c => !pairs.some(([p]) => p.color === c[0]));
+  const hues = pairs.map(([p, h]) => COLORS.find(c => c[0] === p.color) || (h?.acc ? null : free.shift() || COLORS[0]));
+  /* главным бывает материал, а застёжки и мелочи только добавкой */
+  const fabrics = base.mat.split(/, | and /), cloth = fabrics.filter(f => !/clasp|button|rope|pipe|seam|bandana|goggle|watch|wreath|pearl|emblem|glove/.test(f)), sew = i => { const n = fabrics.indexOf(cloth[i % cloth.length] ?? fabrics[0]); return [`mostly ${fabrics[n]}`, fabrics.length > 1 && `a little ${fabrics.filter((_, j) => j !== n).join(' and ')}`, ...more.map(w => 'touches of ' + w.mat), mood && `one detective item: ${CLUE[i % CLUE.length]}`].filter(Boolean).join(', ') };
+  /* готовое описание уже говорит, во что герой одет: ему меняем только цвет */
+  const dress = (key, i, h) => { const c = hues[i], told = key in desc || !!ready['hero:' + h?.id]; if (!c) return {}; return {hue: c[0], color: c[4], costume: `the whole costume is clearly ${c[4]}, this is the hero's signature colour, neutral leather and metal only as small details; ${told ? '' : CUT[i % CUT.length] + '; '}${told ? look.mat : sew(i)}`, pose: told ? '' : POSE[i % POSE.length]} };
   const hero = (key, name, sub, text, i, h, p) => push('hero', key, name, sub, text, {id: h && 'hero:' + h.id, file: h?.art || '', ratio: '2:3', color: h?.acc ? [h.acc, h.acc2].filter(Boolean).join(' and ') : kit.colors[i % kit.colors.length],
-    young: !p?.age || p.age < 18, photo: own.photo?.[key] ?? !!(p && p.like !== 'Полностью придуманный'), near: p?.like === 'Немного похож'});
+    young: !p?.age || p.age < 18, ...(p ? {pid: p.id, ...dress(key, i, h)} : {}), photo: own.photo?.[key] ?? !!(p && p.like !== 'Полностью придуманный'), near: p?.like === 'Немного похож'});
   pairs.forEach(([p, h], i) => hero('hero:' + p.name.toLowerCase(), h?.name || p.hero, [h?.title || cap(p.role), p.name].filter(Boolean).join(' · '),
     [who(p), clean(h?.title || p.role), p.look && 'обязательно: ' + p.look, p.item && 'с собой: ' + p.item, p.traits].filter(Boolean).join('; '), i, h, p));
   left.forEach((h, i) => hero('hero:' + h.id, clean(h.name), clean(h.title), [clean(h.title), ...(h.skills || []).map(s => clean(s[1]))].filter(Boolean).join('; '), pairs.length + i, h));
@@ -64,10 +78,11 @@ export function build(kit, own, A, pack) {
     const avoid = [kit.avoid.base, it.kind === 'map' ? kit.avoid.map : kit.avoid.char, ...taboo, soft ? kit.avoid.soft : ''].filter(Boolean).join(', '), need = new Set(extraNeed), full = english(it.desc, dict, en, need), text = full.trim().replace(/\.$/, '');
     const o = {...W, avoid, kind: soft ? kit.kind : '', young: it.young ? kit.young : '', color: it.color, face: it.photo ? kit.face[it.near ? 'some' : 'same'] : '',
       desc: it.kind === 'map' ? full.split('\n').filter(l => l.trim()).map((l, i) => `${i + 1}. ${cap(spots[i] || 'elsewhere')}: ${l.trim().replace(/\.$/, '')}.`).join('\n') : text};
+    if (it.costume) Object.assign(o, {mat: it.costume, color: `${it.color} in several shades`, light: `${W.light}, soft ${it.color} glow around the character`, pal: `${it.color} for the character, ${W.pal} only for the background`, desc: [text, it.pose].filter(Boolean).join('; ')});
     o.body = fill(kit.body, o); o.style = fill(kit.style, o);
     it.need = it.desc.trim() ? [...need] : []; it.text = it.need.length ? it.desc : full; it.prompt = text && !it.need.length ? fill(kit.tpl[it.kind], o) : '';
   }
-  const ask = kit.ask + JSON.stringify({world: W.world, like: A?.like || '', mood: A?.mood || '', story: A?.goal || '', villain: A?.villain || '', items: items.map(i => ({key: i.key, name: i.title, about: i.sub, draft: i.desc}))}, null, 1);
+  const ask = kit.ask + JSON.stringify({world: W.world, like: A?.like || '', mood: A?.mood || '', story: A?.goal || '', villain: A?.villain || '', items: items.map(i => ({key: i.key, name: i.title, about: i.sub, color: i.costume ? i.color : undefined, draft: i.desc}))}, null, 1);
   return {items, en, need: [...new Set(items.flatMap(i => i.need))], ask, worlds: chosen.map(w => w.id), extra: extraNeed.size ? extra : extraEn, known: !!A || !!pack};
 }
 

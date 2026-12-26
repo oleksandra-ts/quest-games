@@ -1,6 +1,6 @@
 /* Анкета для клиента: brief.html?l=язык#личная-ссылка. Без личной ссылки это пустой образец, ответы можно скопировать текстом */
-import {connect} from './api.js?v=20261226-1';
-import {LANGS, UI, tr, fresh, tidy, missing, toText, drawStep, shrink, h} from './brief.js?v=20261226-1';
+import {connect} from './api.js?v=20261226-2';
+import {LANGS, UI, tr, fresh, tidy, missing, toText, drawStep, shrink, h} from './brief.js?v=20261226-2';
 const $ = id => document.getElementById(id), link = location.hash.slice(1), KEY = 'quest-brief-' + (link.slice(0, 10) || 'blank');
 const T = {
   back: ['Назад', 'Back', 'Назад'], next: ['Дальше', 'Next', 'Далі'], send: ['Отправить', 'Send', 'Надіслати'], done: ['Получить ответы', 'Get my answers', 'Отримати відповіді'],

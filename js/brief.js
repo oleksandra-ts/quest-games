@@ -177,7 +177,7 @@ export function fromText(src) {
 export const forArt = b => isEmpty(b) ? null : {
   worlds: b.world.pick.map(k => WORLDS.find(w => w[0] === k)[1]), own: b.world.custom || '', mood: (b.world.mood || []).join(', '), taboo: [...(b.world.taboo || []), b.world.taboo_own || ''].join(', '),
   goal: b.story.goal || b.story.goal_wish || '', villain: b.story.villain || b.story.villain_wish || '', npc: b.story.npc || '',
-  players: b.players.filter(p => named(p)).map(p => ({name: named(p), age: parseInt(p.age) || 0, kind: p.kind || '', look: p.look || '', like: p.lookMode || '', hero: p.hero.name || named(p), role: p.hero.role || '', item: p.hero.item || '', traits: (p.hero.traits || []).join(', ')}))
+  players: b.players.filter(p => named(p)).map(p => ({name: named(p), age: parseInt(p.age) || 0, kind: p.kind || '', look: p.look || '', like: p.lookMode || '', hero: p.hero.name || named(p), role: p.hero.role || '', item: p.hero.item || '', traits: (p.hero.traits || []).map(v => HERO.find(q => q.k === 'traits').o.find(o => o[0] === v)?.[1].toLowerCase() || v).join(', ')}))
 };
 
 /* фото уменьшаем до 1600 точек: для портретов этого хватает, база бесплатная, а заодно пропадают координаты съёмки */

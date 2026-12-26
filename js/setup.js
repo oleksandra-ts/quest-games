@@ -1,7 +1,7 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
-import {connect} from './api.js?v=20261226-1';
-import {build, readReply, isRussian} from './prompts.js?v=20261226-1';
-import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261226-1';
+import {connect} from './api.js?v=20261226-2';
+import {build, readReply, isRussian} from './prompts.js?v=20261226-2';
+import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261226-2';
 const $ = id => document.getElementById(id);
 const ERR = {brief_changed: 'Клиент только что прислал ответы. Вернись к списку и открой игру ещё раз, чтобы их не затереть', bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
@@ -184,9 +184,10 @@ function edit(g) {
   cur = g; pack = null; added = []; removed = [];
   $('form').reset(); $('ttl').value = g?.title || ''; $('gid').value = g?.id || ''; brief = briefOf(g); pos = {step: 0, cur: 0}; $('wel').value = g?.welcome || ''; $('phs').replaceChildren();
   delete $('gid').dataset.own; for (const m of ['mFile', 'mPh', 'mGo']) say(m, '');
-  say('mReply', ''); say('mGate', ''); say('mTr', ''); say('mPlay', ''); say('mDel', ''); say('mStage', ''); calm(); made = null; own = structuredClone(g?.art || {}); src = null; $('artBox').hidden = true; loadArt(g);
+  say('mReply', ''); say('mGate', ''); say('mTr', ''); say('mPlay', ''); say('mDel', ''); say('mStage', ''); calm(); made = null; own = structuredClone(g?.art || {}); pics = {}; src = null; $('artBox').hidden = true; loadArt(g);
   say('mLnk', ''); say('mAns', ''); form(); parts(); soil(false); if (!history.state?.game) history.pushState({game: 1}, ''); show('form'); $('formT').focus({preventScroll: true}); goTab('main');
-  for (const name of g?.photos || []) {
+  for (const name of (g?.photos || []).filter(n => n.startsWith(ART))) author('photo', {p_game: g.id, p_name: name}, 30000).then(f => { if (f && cur?.id === g.id) { pics[name.slice(ART.length)] ??= `data:${f.mime};base64,${f.data.replace(/\s/g, '')}`; const it = made?.items.find(i => ART + i.key === name), box = it && $('arts').querySelector(`[data-pic="${CSS.escape(it.key)}"]`); if (box) box.replaceWith(slot(it)) } }).catch(() => {});
+  for (const name of (g?.photos || []).filter(n => !n.startsWith(ART))) {
     const set = thumb(name);
     author('photo', {p_game: g.id, p_name: name}, 30000).then(f => f && set(`data:${f.mime};base64,${f.data.replace(/\s/g, '')}`)).catch(() => say('mPh', 'Не все фото загрузились. Открой игру ещё раз.', false));
   }
@@ -253,7 +254,8 @@ async function loadArt(g) {
 }
 const remake = () => { made = build(src.kit, own, forArt(brief), pack || src.pack); trBox(); return made };
 const shown = it => it.prompt || (it.need.length ? 'Промпт появится здесь после перевода описания на английский.' : 'Сначала добавь описание.');
-const fresh = () => { for (const p of $('arts').querySelectorAll('pre')) p.textContent = shown(made.items.find(x => x.key === p.dataset.key)) };
+/* после перевода в поле стоит английский текст; поле, в котором сейчас пишут, не трогаем */
+const fresh = () => { for (const t of $('arts').querySelectorAll('textarea')) if (t !== document.activeElement) t.value = made.items.find(x => x.key === t.dataset.key).text; for (const p of $('arts').querySelectorAll('pre')) p.textContent = shown(made.items.find(x => x.key === p.dataset.key)) };
 
 /* Перевод делает сам браузер (Chrome и Edge) на этом устройстве: тексты игры никуда не отправляются */
 const canTranslate = 'Translator' in window, pair = sourceLanguage => ({sourceLanguage, targetLanguage: 'en'});
@@ -273,7 +275,10 @@ async function run() {
     $('trT').textContent = 'Перевожу на английский…';
     for (const l of new Set(made.need.map(langOf))) engines[l] ??= await Translator.create({...pair(l), monitor: m => m.addEventListener('downloadprogress', e => { $('trT').textContent = `Браузер один раз скачивает переводчик: ${Math.round(e.loaded * 100)}%` })});
     for (const t of made.need) {
-      const en = (await engines[langOf(t)].translate(t)).trim(); if (mine !== own) return false;
+      let en = (await engines[langOf(t)].translate(t)).trim();
+      /* слово с большой буквы переводчик принимает за имя и оставляет как есть */
+      if (isRussian(en)) en = (await engines[langOf(t)].translate(t.toLowerCase().replaceAll('-', ' '))).trim();
+      if (mine !== own) return false;
       if (en && !isRussian(en)) (own.en ??= {})[t] = en;
     }
     remake(); fresh();
@@ -304,10 +309,11 @@ function arts() {
     const box = el('article', 'art ' + it.kind, ''), top = el('div', 'top', ''), head = el('div', '', ''), ta = document.createElement('textarea'), acts = el('div', 'acts', '');
     const now = () => made.items.find(x => x.key === it.key);
     head.append(el('h3', '', it.title), el('small', '', it.sub)); top.append(head);
-    ta.rows = it.kind === 'map' ? 7 : 5; ta.maxLength = 3000; ta.value = it.desc; ta.placeholder = 'Внешность, одежда, предмет, поза'; ta.setAttribute('aria-label', 'Описание: ' + it.title);
+    ta.rows = it.kind === 'map' ? 7 : 5; ta.maxLength = 3000; ta.value = it.text; ta.dataset.key = it.key; ta.placeholder = 'Внешность, одежда, предмет, поза'; ta.setAttribute('aria-label', 'Описание: ' + it.title);
     const pre = el('pre', '', shown(it)); pre.dataset.key = it.key;
     const back = button('ico', 'back', 'Вернуть исходное описание', () => { delete own.desc[it.key]; touched(); arts() }, true); back.hidden = !it.own || it.added; top.append(back, el('span', 'tag', it.ratio));
     ta.addEventListener('input', () => { (own.desc ??= {})[it.key] = ta.value; back.hidden = !!it.added; remake(); pre.textContent = shown(now()); soon(900) });
+    ta.addEventListener('blur', () => { ta.value = now().text });
     box.append(top, ta);
     if (it.kind === 'hero') {
       const l = el('label', 'photo', ''), c = document.createElement('input'); c.type = 'checkbox'; c.checked = it.photo;
@@ -319,11 +325,39 @@ function arts() {
       if (it.added) own.add = own.add.filter(x => x.key !== it.key); else (own.hide ??= []).push(it.key);
       if (own.desc) delete own.desc[it.key]; touched(); arts();
     }, true));
-    box.append(acts); if (open.has(it.key)) box.append(pre); return box;
+    box.append(slot(it), acts); if (open.has(it.key)) box.append(pre); return box;
   }));
   soon(0);
   if (own.hide?.length) $('arts').append(button('sm', 'back', `Вернуть убранных: ${own.hide.length}`, () => { delete own.hide; touched(); arts() }));
 }
+/* Готовая картинка: хранится рядом с фото анкеты под именем art/…, а у загруженной игры сразу попадает и в саму игру */
+const ART = 'art/';
+let pics = {};
+const inGame = (g, file, src) => author('file', {p_game: g.id, p_name: file, p_mime: 'image/jpeg', p_data: src.split(',')[1]}, 120000);
+function slot(it) {
+  const box = el('div', 'slot', ''); box.dataset.pic = it.key;
+  const pic = pics[it.key], pick = document.createElement('input'), l = el('label', 'btn sm file', ''), t = el('span', '', pic ? 'Заменить картинку' : 'Загрузить картинку'), msg = el('div', 'msg', '');
+  pick.type = 'file'; pick.accept = 'image/*'; pick.setAttribute('aria-label', t.textContent + ': ' + it.title); l.append(icon('box'), t, pick); msg.setAttribute('role', 'status');
+  if (pic) { const a = document.createElement('a'), img = new Image(); a.href = img.src = pic; a.download = it.title + '.jpg'; a.title = 'Скачать'; img.alt = it.title; a.append(img); box.append(a) }
+  /* картинка сохраняется сразу, кнопка «Сохранить» для неё не нужна */
+  pick.addEventListener('input', e => e.stopPropagation());
+  pick.addEventListener('change', async e => {
+    e.stopPropagation(); const g = cur, f = pick.files[0], tell = (x, ok) => { msg.className = 'msg ' + (ok ? 'ok' : 'fa'); msg.textContent = x }; if (!f) return;
+    if (!g) { tell('Сначала сохрани игру', false); pick.value = ''; return }
+    pick.disabled = true; msg.className = 'msg'; msg.textContent = 'Загружаю…';
+    try {
+      let src; try { src = await shrink(f) } catch { throw Object.assign(new Error(), {pic: 1}) }
+      const name = ART + it.key; await author('photo_set', {p_game: g.id, p_name: name, p_data: src.split(',')[1]}, 120000);
+      if (g.live && it.file) await inGame(g, it.file, src);
+      (g.photos ??= []).includes(name) || g.photos.push(name); if (g !== cur) return;
+      pics[it.key] = src; const now = slot(it); box.replaceWith(now); now.lastElementChild.className = 'msg ok'; now.lastElementChild.textContent = g.live && it.file ? 'Сохранено, уже в игре' : 'Сохранено';
+    } catch (e) { tell(e.pic ? 'Не получилось открыть картинку. Подойдут JPG, PNG и WebP.' : text(e), false); pick.disabled = false; pick.value = '' }
+  });
+  box.append(l, msg); return box;
+}
+/* каких картинок не хватает файлу игры */
+const hasPic = key => !!cur?.photos?.includes(ART + key);
+const lacking = () => remake().items.filter(i => i.file && !hasPic(i.key) && !pack.files.some(f => f.name === i.file)).map(i => i.title);
 /* миры можно смешать, до трёх; если снять все, вернутся миры из анкеты */
 function worlds() {
   $('world').replaceChildren(...src.kit.worlds.map((w, n) => {
@@ -392,6 +426,7 @@ $('file').addEventListener('change', async () => {
     if (p.format !== 'quest-pack-1' || !p.player?.heroes || !p.host?.scenes || !Array.isArray(p.files)) throw 0;
     pack = p; if (!cur?.live) $('wel').value = p.player.welcome || ''; if (!$('ttl').value) $('ttl').value = p.player.title || ''; if (!cur && !$('gid').dataset.own && p.id) $('gid').value = p.id;
     say('mFile', `${p.player.title}: героев ${p.player.heroes.length}, картинок ${p.files.length}`, true);
+    const no = src?.kit ? lacking() : []; if (no.length && !cur?.live) say('mFile', `Файл подходит, но не хватает картинок: ${no.join(', ')}. Загрузи их в разделе «Картинки».`, false);
   } catch { say('mFile', ERR.bad_pack, false) }
   parts(); arts();
 });
@@ -425,6 +460,11 @@ $('form').addEventListener('submit', async e => {
     for (const [i, f] of (pack?.files || []).entries()) {
       say('mGo', `Загружаю картинки: ${i + 1} из ${pack.files.length}`);
       await author('file', {p_game, p_name: f.name, p_mime: f.mime, p_data: f.data}, 120000);
+    }
+    /* картинки из админки важнее тех, что лежат в файле игры */
+    if (pack && src?.kit) for (const it of remake().items) if (it.file && hasPic(it.key)) {
+      say('mGo', 'Добавляю картинку: ' + it.title);
+      await inGame(cur, it.file, pics[it.key] || `x,${(await author('photo', {p_game, p_name: ART + it.key}, 60000)).data.replace(/\s/g, '')}`);
     }
     await list(); const was = pack;
     /* остаёмся на странице: можно сразу продолжить */

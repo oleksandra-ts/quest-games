@@ -38,13 +38,13 @@ export function build(kit, own, A, pack) {
 
   const locs = pack?.host?.locs || [];
   const spots = locs.length ? locs.map(spot) : kit.spots;
-  push('map', 'map', 'Карта мира', locs.length ? 'Места из игры, по одному в строке' : 'Места выбранного мира, по одному в строке', (locs.length ? locs.map(l => clean(l.nm) + '. ' + clean(l.d)) : mix.locs.map(l => l[1])).join('\n'), {ratio: '3:2'});
+  push('map', 'map', 'Карта мира', locs.length ? 'Места из игры, по одному в строке' : 'Места выбранного мира, по одному в строке', (locs.length ? locs.map(l => clean(l.nm) + '. ' + clean(l.d)) : mix.locs.map(l => l[1])).join('\n'), {ratio: '3:2', file: pack ? pack.player?.map || 'map' : ''});
 
   const left = [...(pack?.player?.heroes || [])], same = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase();
   const match = p => { const i = left.findIndex(h => same(h.name, p.hero) || same(h.name, p.name)); return i < 0 ? null : left.splice(i, 1)[0] };
   const pairs = (A?.players || []).map(p => [p, match(p)]);
   if (left.length && left.length === pairs.filter(x => !x[1]).length) for (const x of pairs) x[1] ||= left.shift();
-  const hero = (key, name, sub, text, i, h, p) => push('hero', key, name, sub, text, {id: h && 'hero:' + h.id, ratio: '2:3', color: h?.acc ? [h.acc, h.acc2].filter(Boolean).join(' and ') : kit.colors[i % kit.colors.length],
+  const hero = (key, name, sub, text, i, h, p) => push('hero', key, name, sub, text, {id: h && 'hero:' + h.id, file: h?.art || '', ratio: '2:3', color: h?.acc ? [h.acc, h.acc2].filter(Boolean).join(' and ') : kit.colors[i % kit.colors.length],
     young: !p?.age || p.age < 18, photo: own.photo?.[key] ?? !!(p && p.like !== 'Полностью придуманный'), near: p?.like === 'Немного похож'});
   pairs.forEach(([p, h], i) => hero('hero:' + p.name.toLowerCase(), h?.name || p.hero, [h?.title || cap(p.role), p.name].filter(Boolean).join(' · '),
     [who(p), clean(h?.title || p.role), p.look && 'обязательно: ' + p.look, p.item && 'с собой: ' + p.item, p.traits].filter(Boolean).join('; '), i, h, p));
@@ -64,7 +64,7 @@ export function build(kit, own, A, pack) {
     const o = {...W, avoid, kind: soft ? kit.kind : '', young: it.young ? kit.young : '', color: it.color, face: it.photo ? kit.face[it.near ? 'some' : 'same'] : '',
       desc: it.kind === 'map' ? full.split('\n').filter(l => l.trim()).map((l, i) => `${i + 1}. ${cap(spots[i] || 'elsewhere')}: ${l.trim().replace(/\.$/, '')}.`).join('\n') : text};
     o.body = fill(kit.body, o); o.style = fill(kit.style, o);
-    it.need = it.desc.trim() ? [...need] : []; it.prompt = text && !it.need.length ? fill(kit.tpl[it.kind], o) : '';
+    it.need = it.desc.trim() ? [...need] : []; it.text = it.need.length ? it.desc : full; it.prompt = text && !it.need.length ? fill(kit.tpl[it.kind], o) : '';
   }
   const ask = kit.ask + JSON.stringify({world: W.world, mood: A?.mood || '', story: A?.goal || '', villain: A?.villain || '', items: items.map(i => ({key: i.key, name: i.title, about: i.sub, draft: i.desc}))}, null, 1);
   return {items, en, need: [...new Set(items.flatMap(i => i.need))], ask, worlds: chosen.map(w => w.id), extra, known: !!A || !!pack};

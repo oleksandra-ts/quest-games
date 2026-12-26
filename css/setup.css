@@ -116,6 +116,7 @@ nav button[aria-current]{background:#fff;color:var(--ink);font-weight:500;box-sh
 .tag{flex:none;padding:4px 11px;border-radius:999px;background:var(--skyb);color:var(--sky);font-size:14px;font-weight:500}
 .art .photo{display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px 0;color:var(--ink);font-size:15px;cursor:pointer}.art .photo input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--ink)}
 .art pre{margin:0;padding:14px 16px;max-height:320px;overflow:auto;border-radius:16px;background:var(--soft);font:400 13.5px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.art .acts .ico:last-child{margin-left:auto}.art .top .ico{margin:-6px 0 -6px auto}
+.slot{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap}.slot .file{margin:0}.slot a{display:block;flex:none;border-radius:14px;overflow:hidden}.slot img{display:block;width:72px;height:96px;object-fit:cover}.art.map .slot img{width:144px}.slot .msg{flex:1 1 100%}
 .addp div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 .gate{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:22px;padding:16px 16px 16px 20px;border-radius:20px;background:var(--soft)}.gate b{font-weight:500}.gate p{font-size:14px}.card .gate .btn:not(.dark){background:#fff;flex:none}#mGate{margin-top:10px}
 .phs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-top:14px}.phs:empty{display:none}

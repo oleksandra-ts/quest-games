@@ -1,7 +1,7 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
-import {connect} from './api.js?v=20261226-5';
-import {build, readReply, isRussian} from './prompts.js?v=20261226-5';
-import {LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261226-5';
+import {connect} from './api.js?v=20261226-6';
+import {build, readReply, isRussian} from './prompts.js?v=20261226-6';
+import {COLORS, LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261226-6';
 const $ = id => document.getElementById(id);
 const ERR = {brief_changed: 'Клиент только что прислал ответы. Вернись к списку и открой игру ещё раз, чтобы их не затереть', bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
@@ -184,7 +184,7 @@ function edit(g) {
   cur = g; pack = null; added = []; removed = [];
   $('form').reset(); $('ttl').value = g?.title || ''; $('gid').value = g?.id || ''; brief = briefOf(g); pos = {step: 0, cur: 0}; $('wel').value = g?.welcome || ''; $('phs').replaceChildren();
   delete $('gid').dataset.own; for (const m of ['mFile', 'mPh', 'mGo']) say(m, '');
-  say('mReply', ''); say('mGate', ''); say('mTr', ''); say('mPlay', ''); say('mDel', ''); say('mStage', ''); calm(); made = null; own = structuredClone(g?.art || {}); pics = {}; src = null; $('artBox').hidden = true; loadArt(g);
+  say('mReply', ''); say('mGate', ''); say('mTr', ''); say('mPlay', ''); say('mDel', ''); say('mStage', ''); calm(); made = null; own = again(structuredClone(g?.art || {})); pics = {}; src = null; $('artBox').hidden = true; loadArt(g);
   say('mLnk', ''); say('mAns', ''); form(); parts(); soil(false); if (!history.state?.game) history.pushState({game: 1}, ''); show('form'); $('formT').focus({preventScroll: true}); goTab('main');
   for (const name of (g?.photos || []).filter(n => n.startsWith(ART))) author('photo', {p_game: g.id, p_name: name}, 30000).then(f => { if (f && cur?.id === g.id) { pics[name.slice(ART.length)] ??= `data:${f.mime};base64,${f.data.replace(/\s/g, '')}`; const it = made?.items.find(i => ART + i.key === name), box = it && $('arts').querySelector(`[data-pic="${CSS.escape(it.key)}"]`); if (box) box.replaceWith(slot(it)) } }).catch(() => {});
   for (const name of (g?.photos || []).filter(n => !n.startsWith(ART))) {
@@ -269,13 +269,17 @@ function trBox() {
   $('trGo').hidden = !canTranslate;
 }
 function translate() { return working ??= run().finally(() => { working = null; trBox() }) }
+/* «Трактирщица-сыщица» переводится как трактир, а «трактирщица и сыщица» верно */
+const TWO = /^\p{L}{4,}-\p{L}{4,}$/u, whole = t => TWO.test(t) ? t.toLowerCase().replace('-', langOf(t) === 'uk' ? ' та ' : ' и ') : t;
+/* такие переводы, сделанные раньше, просим заново */
+const again = a => { if (a.en && !a.two) { for (const t of Object.keys(a.en)) if (TWO.test(t)) delete a.en[t] } a.two = true; return a };
 async function run() {
   const mine = own; $('trGo').disabled = true; say('mTr', '');
   try {
     $('trT').textContent = 'Перевожу на английский…';
     for (const l of new Set(made.need.map(langOf))) engines[l] ??= await Translator.create({...pair(l), monitor: m => m.addEventListener('downloadprogress', e => { $('trT').textContent = `Браузер один раз скачивает переводчик: ${Math.round(e.loaded * 100)}%` })});
     for (const t of made.need) {
-      let en = (await engines[langOf(t)].translate(t)).trim();
+      let en = (await engines[langOf(t)].translate(whole(t))).trim();
       /* слово с большой буквы переводчик принимает за имя и оставляет как есть */
       if (isRussian(en)) en = (await engines[langOf(t)].translate(t.toLowerCase().replaceAll('-', ' '))).trim();
       if (mine !== own) return false;
@@ -319,7 +323,14 @@ function arts() {
       const l = el('label', 'photo', ''), c = document.createElement('input'); c.type = 'checkbox'; c.checked = it.photo;
       c.addEventListener('change', () => { (own.photo ??= {})[it.key] = c.checked; remake(); pre.textContent = shown(now()) }); l.append(c, 'Похож на человека, приложу фото'); box.append(l);
     }
-    const eye = button('ico', 'eye', 'Показать промпт', () => { pre.isConnected ? pre.remove() : box.append(pre) }, true);
+    if (it.pid) {
+      const row = el('div', 'hues', ''); row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Цвет героя: ' + it.title);
+      row.append(...COLORS.map((c, n) => {
+        const b = el('button', 'hue', '', () => { const p = brief.players.find(x => x.id === it.pid); if (!p) return; p.hero.color = c[0]; form(); touched(); arts(); $('arts').querySelector(`[data-hues="${CSS.escape(it.key)}"]`)?.children[n].focus({preventScroll: true}) });
+        b.style.setProperty('--hue', c[3]); b.title = c[0]; b.setAttribute('aria-label', c[0]); b.setAttribute('aria-pressed', it.hue === c[0]); return b;
+      })); row.dataset.hues = it.key; box.append(row);
+    }
+    const eye = button('ico', 'eye', 'Показать промпт', () => { if (pre.isConnected) { pre.remove(); return } pre.textContent = shown(now()); box.append(pre) }, true);
     acts.append(button('sm', 'copy', 'Скопировать', e => copyPrompt(e.currentTarget, () => [now()], () => now().prompt)), eye);
     if (it.kind !== 'map') acts.append(button('ico', 'bin', 'Убрать: ' + it.title, () => {
       if (it.added) own.add = own.add.filter(x => x.key !== it.key); else (own.hide ??= []).push(it.key);

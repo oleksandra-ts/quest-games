@@ -42,9 +42,12 @@ const PERSON = [
   {k: 'look', t: 'a', l: ['Что обязательно сохранить или добавить во внешности?', 'What must we keep or add in the look?', 'Що обовʼязково зберегти чи додати у зовнішності?'], ph: ['Очки, рыжие кудри, любимый цвет, крылья', 'Glasses, red curls, favourite colour, wings', 'Окуляри, руді кучері, улюблений колір, крила']},
 ];
 const LVL = {k: 'lvl', t: 'c', l: ['Сложность', 'Difficulty', 'Складність'], o: [['По возрасту', 'By age', 'За віком'], ['Средняя', 'Medium', 'Середня'], ['Легче', 'Easier', 'Легше']]};
+/* цвет героя: русский, английский, украинский, цвет кружка, слова для промпта */
+export const COLORS = [['Синий', 'Blue', 'Синій', '#2f62d9', 'sapphire blue'], ['Зелёный', 'Green', 'Зелений', '#2f9a55', 'emerald green'], ['Розовый', 'Pink', 'Рожевий', '#ee79b0', 'rose pink'], ['Фиолетовый', 'Violet', 'Фіолетовий', '#7f4fd0', 'violet'], ['Оранжевый', 'Orange', 'Помаранчевий', '#f0862c', 'warm orange'], ['Красный', 'Red', 'Червоний', '#d23b3b', 'crimson red'], ['Бирюзовый', 'Turquoise', 'Бірюзовий', '#27b3b3', 'turquoise'], ['Жёлтый', 'Yellow', 'Жовтий', '#edc12f', 'golden yellow'], ['Белый', 'White', 'Білий', '#ffffff', 'snow white'], ['Чёрный', 'Black', 'Чорний', '#26262b', 'charcoal black']];
 const HERO = [
   {k: 'name', t: 't', l: ['Имя героя', 'Hero name', 'Імʼя героя']},
   {k: 'role', t: 't', l: ['Кем будет в игре', 'Role in the game', 'Ким буде у грі']},
+  {k: 'color', t: 'c', l: ['Цвет героя', 'Hero colour', 'Колір героя'], h: ['Главный цвет костюма. Лучше, когда у каждого свой.', 'The main colour of the costume. Best when everyone has their own.', 'Головний колір костюма. Краще, коли в кожного свій.'], o: COLORS.map(c => c.slice(0, 3))},
   {k: 'power', t: 'a', l: ['Особая сила', 'Special power', 'Особлива сила']},
   {k: 'item', t: 't', l: ['Предмет или спутник', 'Item or companion', 'Предмет або супутник']},
   {k: 'tie', t: 'a', l: ['Как связан с историей и злодеем', 'Link to the story and the villain', 'Як повʼязаний з історією та лиходієм']},
@@ -183,7 +186,7 @@ export function fromText(src) {
 export const forArt = b => isEmpty(b) ? null : {
   worlds: b.world.pick.map(k => WORLDS.find(w => w[0] === k)[1]), own: b.world.custom || '', with: b.world.with || '', like: b.world.like || '', mood: (b.world.mood || []).join(', '), taboo: [...(b.world.taboo || []), b.world.taboo_own || ''].join(', '),
   goal: b.story.goal || b.story.goal_wish || '', villain: b.story.villain || b.story.villain_wish || '', npc: b.story.npc || '',
-  players: b.players.filter(p => named(p)).map(p => ({name: named(p), age: parseInt(p.age) || 0, kind: p.kind || '', look: p.look || '', like: p.lookMode || '', hero: p.hero.name || named(p), role: p.hero.role || '', item: p.hero.item || '', traits: (p.hero.traits || []).map(v => HERO.find(q => q.k === 'traits').o.find(o => o[0] === v)?.[1].toLowerCase() || v).join(', ')}))
+  players: b.players.filter(p => named(p)).map(p => ({id: p.id, color: p.hero.color || '', name: named(p), age: parseInt(p.age) || 0, kind: p.kind || '', look: p.look || '', like: p.lookMode || '', hero: p.hero.name || named(p), role: p.hero.role || '', item: p.hero.item || '', traits: (p.hero.traits || []).map(v => HERO.find(q => q.k === 'traits').o.find(o => o[0] === v)?.[1].toLowerCase() || v).join(', ')}))
 };
 
 /* фото уменьшаем до 1600 точек: для портретов этого хватает, база бесплатная, а заодно пропадают координаты съёмки */

@@ -1,5 +1,5 @@
 /* Промпты для картинок: кого рисовать, берём из анкеты и файла игры, шаблоны приходят из базы под ключом автора */
-import {COLORS} from './brief.js?v=20261226-6';
+import {COLORS} from './brief.js?v=20261226-9';
 
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const clean = s => String(s ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();

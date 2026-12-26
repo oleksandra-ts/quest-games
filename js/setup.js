@@ -1,7 +1,7 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
-import {connect} from './api.js?v=20261226-6';
-import {build, readReply, isRussian} from './prompts.js?v=20261226-6';
-import {COLORS, LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261226-6';
+import {connect} from './api.js?v=20261226-9';
+import {build, readReply, isRussian} from './prompts.js?v=20261226-9';
+import {COLORS, LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261226-9';
 const $ = id => document.getElementById(id);
 const ERR = {brief_changed: 'Клиент только что прислал ответы. Вернись к списку и открой игру ещё раз, чтобы их не затереть', bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
@@ -36,21 +36,25 @@ const briefOf = g => g?.brief ? tidy(g.brief) : g?.answers ? fromText(g.answers)
 const row = (name, body, ...acts) => { const r = el('div', 'row', ''), a = el('div', 'acts', ''); a.append(...acts); r.append(el('dt', '', name), body, a); return r };
 const secret = (name, value, empty) => row(name, el('dd', value ? seen ? '' : 'dots' : 'none', value ? seen ? value : '••••••••' : empty), ...(value ? [button('ico', 'copy', 'Скопировать: ' + name.toLowerCase(), e => copy(e.currentTarget, value), true)] : []));
 /* состояние игры одним словом: от него зависит, что делать дальше. «В работе» и «Сыграна» отмечает автор, остальное видно по самой игре.
+   Загруженная игра тоже сначала «В работе»: готова ли она, решает автор кнопкой «Можно играть». На вход игроков отметка не влияет.
    Новые ответы клиента важнее отметки «В работе», иначе их можно не заметить */
-const isDone = g => !!g.live && !!g.art?.card?.done, isWork = g => !g.live && !!g.art?.card?.work && !(g.sent && Date.parse(g.sent) > Date.parse(g.art.card.work));
+const isDone = g => !!g.live && !!g.art?.card?.done, isWork = g => !!g.art?.card?.work && !isDone(g) && !(!g.live && g.sent && Date.parse(g.sent) > Date.parse(g.art.card.work));
 function status(g) {
-  const [cls, pic, t] = isDone(g) ? ['done', 'star', 'Сыграна'] : g.closed ? ['shut', 'lock', 'Доступ закрыт'] : g.live ? ['live', 'check', 'Можно играть'] : isWork(g) ? ['work', 'pen', 'В работе'] : g.sent ? ['sent', 'text', 'Ответы пришли'] : g.link ? ['', 'text', 'Ждём ответы'] : ['', 'pen', 'Черновик'];
+  const [cls, pic, t] = isDone(g) ? ['done', 'star', 'Сыграна'] : g.closed ? ['shut', 'lock', 'Доступ закрыт'] : isWork(g) ? ['work', 'pen', 'В работе'] : g.live ? ['live', 'check', 'Можно играть'] : g.sent ? ['sent', 'text', 'Ответы пришли'] : g.link ? ['', 'text', 'Ждём ответы'] : ['', 'pen', 'Черновик'];
   const chip = el('span', 'chip ' + cls, ''); chip.append(icon(pic), t); return chip;
 }
 /* отметка автора сохраняется сразу и не трогает несохранённые правки на странице */
 function stage() {
   $('stage').hidden = !cur?.id; if (!cur?.id) return;
-  const key = cur.live ? 'done' : 'work', on = cur.live ? isDone(cur) : isWork(cur);
-  $('stage').replaceChildren(status(cur), el('button', 'btn sm', cur.live ? on ? 'Вернуть в игру' : 'Отметить сыгранной' : on ? 'Снять «В работе»' : 'Взять в работу', async e => {
-    const g = cur, v = on ? '' : new Date().toISOString(), mark = a => ({...a, card: {...a?.card, [key]: v}}); e.currentTarget.disabled = true; say('mStage', '');
+  const now = () => new Date().toISOString(), press = (label, make) => el('button', 'btn sm', label, async e => {
+    const g = cur, set = make(), mark = a => ({...a, card: {...a?.card, ...set}}); for (const b of $('stage').querySelectorAll('button')) b.disabled = true; say('mStage', '');
     try { await author('form', {p_game: g.id, p_title: g.title, p_answers: g.answers || '', p_welcome: null, p_art: mark(g.art), p_brief: null, p_sent: null}); g.art = mark(g.art); if (g === cur) own = mark(own); draw() } catch (e) { say('mStage', text(e), false) }
-    if (g === cur) stage();
-  }));
+    if (g === cur) { stage(); $('stage').querySelector('button')?.focus({preventScroll: true}) }
+  });
+  const back = press('Вернуть в работу', () => ({work: now(), done: ''})), ready = press('Можно играть', () => ({work: '', done: ''})); ready.prepend(icon('check'));
+  $('stage').replaceChildren(status(cur), ...isDone(cur) ? [press('Вернуть в игру', () => ({done: ''}))]
+    : cur.live ? isWork(cur) ? [ready] : [back, press('Отметить сыгранной', () => ({done: now()}))]
+    : [isWork(cur) ? press('Снять «В работе»', () => ({work: ''})) : press('Взять в работу', () => ({work: now()}))]);
 }
 const clientName = g => g.b.client.name || contacts(g.b.client)[0]?.[2] || '', client = (tag, g) => el(tag, 'who' + (clientName(g) ? '' : ' none'), clientName(g) || 'Клиент не указан');
 const enter = g => { const b = button('sm', 'next', 'Открыть', () => edit(g)); b.setAttribute('aria-label', 'Открыть: ' + g.title); return b };
@@ -119,7 +123,7 @@ function people() {
   return all.sort((a, b) => (a.client.name || '').localeCompare(b.client.name || '', 'ru'));
 }
 /* сводка сверху работает как отбор */
-const KINDS = [['all', 'Все игры', 'die', () => true], ['live', 'Можно играть', 'check', g => g.live && !g.closed && !isDone(g)], ['draft', 'Готовятся', 'pen', g => !g.live], ['done', 'Сыграны', 'star', isDone]];
+const KINDS = [['all', 'Все игры', 'die', () => true], ['live', 'Можно играть', 'check', g => g.live && !g.closed && !isDone(g) && !isWork(g)], ['draft', 'Готовятся', 'pen', g => !g.live || isWork(g)], ['done', 'Сыграны', 'star', isDone]];
 function draw() {
   $('stats').replaceChildren(...KINDS.map(([id, name, pic, is]) => {
     const b = el('button', 'stat', '', () => { only = id; draw(); $('stats').querySelector('[aria-pressed=true]').focus() }), i = el('i', '', '');
@@ -467,6 +471,7 @@ $('form').addEventListener('submit', async e => {
   try {
     say('mGo', 'Сохраняю…');
     if (made && src?.kit) own.en = remake().en;
+    if (pack && !cur?.live) own.card = {...own.card, work: new Date().toISOString()};
     await author('form', {p_game, p_title, p_answers: toText(brief), p_welcome: cur?.live ? $('wel').value.trim() : null, p_art: own, p_brief: brief, p_sent: cur?.sent ?? null});
     cur ??= {id: p_game, title: p_title, live: false}; $('gid').readOnly = true;
     while (removed.length) { await author('photo_set', {p_game, p_name: removed[0], p_data: null}); removed.shift() }

@@ -94,6 +94,8 @@ nav button[aria-current]{background:#fff;color:var(--ink);font-weight:500;box-sh
 .gate .acts{flex:none}#lnk p{max-width:52ch}#mLnk{margin-top:10px}.acts.foot{margin-top:16px}
 /* анкета для чтения: вопрос, ответ, карандаш */
 .brief{position:relative}.brief .mode{margin-top:18px}.duo{display:grid;gap:24px}
+/* описание человека сворачивается, под ним герой */
+.human{margin-top:12px}.human summary{display:flex;align-items:center;gap:4px 12px;min-height:56px;padding:12px 0;cursor:pointer;list-style:none;border-radius:12px}.human summary::-webkit-details-marker{display:none}.human summary::after{content:"";flex:none;width:9px;height:9px;margin:0 16px 0 auto;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}.human[open] summary::after{transform:translateY(2px) rotate(225deg)}.human summary h3{margin:0;flex:none}.human summary small{color:var(--mute);font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.human[open] summary small{display:none}.human>.grp{padding-top:8px}.human+.grp{border-top:1px solid var(--line)}
 .still .grp{gap:0;padding:12px 0}.still .grp h3{margin:12px 0 4px}.still>.who{padding-top:16px}
 .ans{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr) 44px;gap:4px 20px;align-items:center;min-height:56px;padding:6px 0}.ans+.ans{border-top:1px solid var(--line)}
 .ans .ask{color:var(--mute);font-size:15px;line-height:1.4}.ans .val{overflow-wrap:anywhere;white-space:pre-line}.ans .none{color:var(--mute)}.card .ans .btn.ico{background:none;color:var(--mute)}.card .ans .btn.ico:hover{background:var(--soft);color:var(--ink)}

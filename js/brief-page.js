@@ -1,6 +1,6 @@
 /* Анкета для клиента: brief.html?l=язык#личная-ссылка. Без личной ссылки это пустой образец, ответы можно скопировать текстом */
-import {connect} from './api.js?v=20261226-3';
-import {LANGS, UI, tr, fresh, tidy, missing, toText, drawStep, shrink, h} from './brief.js?v=20261226-3';
+import {connect} from './api.js?v=20261226-4';
+import {LANGS, UI, tr, fresh, tidy, missing, toText, drawStep, shrink, h} from './brief.js?v=20261226-4';
 const $ = id => document.getElementById(id), link = location.hash.slice(1), KEY = 'quest-brief-' + (link.slice(0, 10) || 'blank');
 const T = {
   back: ['Назад', 'Back', 'Назад'], next: ['Дальше', 'Next', 'Далі'], send: ['Отправить', 'Send', 'Надіслати'], done: ['Получить ответы', 'Get my answers', 'Отримати відповіді'],
@@ -16,14 +16,14 @@ const T = {
   copy: ['Скопируйте ответы и отправьте автору игры. Фото приложите к сообщению.', 'Copy your answers and send them to the author. Attach the photos to the message.', 'Скопіюйте відповіді та надішліть автору гри. Фото додайте до повідомлення.'], cp: ['Скопировать ответы', 'Copy answers', 'Скопіювати відповіді'], cpd: ['Скопировано', 'Copied', 'Скопійовано'],
 };
 let b = fresh(), pos = {step: 0, cur: 0}, miss = false, pics = [], db = null, busy = false, over = '';
-try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { b = tidy(d.b); pos.step = Math.min(4, Math.max(0, d.step | 0)) } } catch {}
+try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { b = tidy(d.b); pos.step = Math.min(3, Math.max(0, d.step | 0)) } } catch {}
 const want = new URLSearchParams(location.search).get('l'); if (LANGS.some(l => l[0] === want)) b.lang = want;
 const i = () => LANGS.findIndex(l => l[0] === b.lang), t = k => T[k][i()];
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({b, step: pos.step})) } catch {} };
 const say = (s, cls = '') => { $('msg').textContent = s; $('msg').className = 'msg ' + cls };
 
 function photos(p) {
-  const key = p?.id || 'story', msg = h('div', {class: 'msg fa', role: 'status'}), grid = h('div', {class: 'phs'}), nameOf = n => (p ? p.name.trim() || tr(b.lang)('person') : tr(b.lang)('steps', 4)) + ' ' + n;
+  const key = p?.id || 'story', msg = h('div', {class: 'msg fa', role: 'status'}), grid = h('div', {class: 'phs'}), nameOf = n => (p ? p.name.trim() || tr(b.lang)('person') : tr(b.lang)('steps', 3)) + ' ' + n;
   const paint = () => grid.replaceChildren(...pics.filter(x => x.key === key).map(x => h('figure', {}, h('a', {}, h('img', {src: x.src, alt: x.label})), h('button', {type: 'button', class: 'x', 'aria-label': t('rm'), onclick: () => { pics = pics.filter(y => y !== x); paint() }}, '×'))));
   const file = h('input', {type: 'file', accept: 'image/*', multiple: true, 'aria-label': t('addp'), onchange: async () => {
     const bad = []; msg.textContent = '';
@@ -46,8 +46,8 @@ function draw(top) {
     $('steps').replaceChildren(...UI.steps.map((s, n) => h('button', {type: 'button', class: 'pick', 'aria-pressed': String(pos.step === n), disabled: busy, onclick: () => go(n)}, s[i()])));
     $('ttl').textContent = u('lead', pos.step); $('sub').textContent = u('sub', pos.step);
     drawStep($('brief'), b, pos, {lang: b.lang, miss, changed: () => { say(''); keep() }, extra: photos});
-    $('end').replaceChildren(...pos.step === 4 ? [h('div', {class: 'grp'}, h('p', {}, t('use')), tick('consent', t('agree')), tick('del', t('del')))] : []);
-    $('prev').textContent = t('back'); $('prev').hidden = !pos.step; $('next').textContent = t(pos.step < 4 ? 'next' : link ? 'send' : 'done'); $('next').disabled = $('prev').disabled = busy;
+    $('end').replaceChildren(...pos.step === 3 ? [h('div', {class: 'grp'}, h('p', {}, t('use')), tick('consent', t('agree')), tick('del', t('del')))] : []);
+    $('prev').textContent = t('back'); $('prev').hidden = !pos.step; $('next').textContent = t(pos.step < 3 ? 'next' : link ? 'send' : 'done'); $('next').disabled = $('prev').disabled = busy;
   }
   if (top) { scrollTo(0, 0); $('ttl').focus({preventScroll: true}) }
 }
@@ -55,11 +55,11 @@ function draw(top) {
 function go(n) {
   const m = missing(b); say('');
   if (m && m.step < n) { miss = true; pos.step = m.step; pos.cur = m.cur ?? pos.cur; draw(true); say(t('need'), 'fa'); $('brief').querySelector('[aria-invalid], .fa')?.scrollIntoView({block: 'center'}); return false }
-  miss = false; pos.step = Math.min(n, 4); keep(); draw(true); return true;
+  miss = false; pos.step = Math.min(n, 3); keep(); draw(true); return true;
 }
 $('prev').addEventListener('click', () => { miss = false; pos.step--; keep(); say(''); draw(true) });
 $('next').addEventListener('click', async () => {
-  if (pos.step < 4) { go(pos.step + 1); return }
+  if (pos.step < 3) { go(pos.step + 1); return }
   if (busy || !go(5)) return;
   if (pics.length && !b.consent) { say(t('agree'), 'fa'); $('end').querySelector('input').focus(); return }
   if (!link) {

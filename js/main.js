@@ -1,6 +1,6 @@
 /* Вход по паролю и запуск игры. Какая игра — в адресе: ?g=имя-ссылки */
 import {connect} from './api.js';
-import {startGame} from './game.js';
+import {startGame} from './game.js?v=20261226-8';
 
 const $ = id => document.getElementById(id);
 const gameId = (new URLSearchParams(location.search).get('g') || '').toLowerCase();
@@ -60,7 +60,7 @@ async function play(token) {
   const names = [...new Set([pack.player.map, ...pack.player.heroes.map(h => h.art)])];
   const files = Object.fromEntries(await Promise.all(names.map(async n => [n, await api.file(n)])));
   $('login').hidden = $('hello').hidden = true;
-  startGame({pack, files, gameId, api, askHost: () => ask(true), onLogout: () => { write(null); location.reload() }});
+  startGame({pack, files, gameId, api, askHost: () => { ask(true); if (as) { say('Это проверка. Пульт открыт в соседней вкладке: отметь ведущего там', true); $('lPw').hidden = $('lGo').hidden = true } }, onLogout: () => { write(null); location.reload() }});
 }
 
 (async () => {

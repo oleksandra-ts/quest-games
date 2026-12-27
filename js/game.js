@@ -42,6 +42,13 @@ const HOSTING=9;
 function sync(){out=PL.hostHero?ORDER.find(id=>G.h[id].rr===HOSTING)||null:null;
  const x=PL.hostHero?cook(SRC):SRC;LOCS=x.locs;CLUES=x.clues;GIFTS=x.gifts;SC=x.scenes;HINT=x.hints;RULES=x.rules;FOES=out?x.foes.map(f=>({...f,need:f.needOut||f.need})):x.foes}
 const team=()=>ORDER.filter(id=>id!==out);
+/* Места внутри главы (locs[i].spots: nm, sh коротко, ic, x, y в процентах карты). G.seen: где уже были, «глава-место» */
+const spots=l=>LOCS[l]?.spots||[];
+const seen=(l,j)=>(G.seen||[]).includes(l+'-'+j);
+const seenN=l=>spots(l).filter((_,j)=>seen(l,j)).length;
+function setSeen(l,j,on){if(!spots(l)[j]||seen(l,j)===on)return;const k=l+'-'+j;G.seen=on?[...G.seen||[],k]:G.seen.filter(x=>x!==k);link.host({seen:G.seen})}
+/* кусок карты, куда помещаются все места главы */
+function area(l){const s=spots(l),r=k=>{const v=s.map(p=>p[k]);return [Math.min(...v),Math.max(...v)]},[x0,x1]=r('x'),[y0,y1]=r('y'),w=Math.min(100,Math.max(34,x1-x0+14,y1-y0+18)),c=(a,b)=>Math.max(0,Math.min(100-w,(a+b-w)/2));return {x:c(x0,x1),y:c(y0,y1),w}}
 const giftHero=()=>HOST.giftHero===out?team()[0]:HOST.giftHero;
 /* id: чей герой у ведущего, null: ведёт не герой */
 function setOut(id){if(id===out)return;
@@ -51,7 +58,7 @@ sync();
 const num=(x,d,lo,hi)=>Number.isInteger(x)&&x>=lo&&x<=hi?x:d;
 /* свои изменения видны сразу, на сервер уходят по порядку */
 const link=api.link(pack.ver,{host:!!HOST,
- onState(d){const was=G.at;G=structuredClone(d.state);if(!HOST){SRC.locs=d.locs;SRC.clues=d.clues;SRC.gifts=d.gifts}sync();if(G.at!==was&&!st.gm)burst();render()},
+ onState(d){const was=G.at,mine=G.seen;G=structuredClone(d.state);if(HOST&&!G.seen)G.seen=mine;if(!HOST){SRC.locs=d.locs;SRC.clues=d.clues;SRC.gifts=d.gifts}sync();if(G.at!==was&&!st.gm)burst();render()},
  onOnline(v){if(online!==v){online=v;netLabel()}},onLogout});
 function setLoc(at,reset){G.at=at;G.max=reset?at:Math.max(G.max,at);link.host({loc:{at:G.at,max:G.max}})}
 function setHero(id,patch){Object.assign(G.h[id],patch);st.gm?link.host({h:{[id]:patch}}):link.player(id,patch)}
@@ -90,12 +97,15 @@ function renderHero(){
  <div class="sbars">${h.s.map((v,i)=>`<div class="sb"><span class="gem">${ic(SIC[i])}</span><div><div class="sl"><span>${STATS[i]}</span><b>${v}</b></div><i style="--w:${v/3*100}%"></i></div></div>`).join('')}</div>
  <div class="pw"><div class="rune">${IC[h.ab[2]]}</div><div><b>${h.ab[0]} <em>· 1 раз за игру</em></b><small>${h.ab[1]}</small></div><button class="usedsm" data-used aria-pressed="${p.used}" aria-label="${p.used?'Сила использована':'Отметить, что сила использована'}" title="${p.used?'Сила использована':'Отметить, когда используешь'}">${p.used?'✓':''}</button></div>`;
 }
+let mapKey=null;
 function renderMap(){
  const lp=P(),p=G;const v=lp.view??p.at;const L=LOCS[v];const locked=v>p.max;
- const pins=LOCS.map((l,i)=>{const lk=i>p.max,here=i===p.at,sel=i===v;return `<button class="pin${lk?' lk':''}${here?' here':''}${sel?' sel':''}" style="left:${l.x}%;top:${l.y}%" data-view="${i}" aria-label="${lk?'Закрыто':l.nm}"><span class="pc">${lk?ic('lock'):ic(l.ic)}</span>${lk?'':`<span class="pl">${here?'Вы здесь · ':''}${l.nm}</span>`}</button>`}).join('');
- $('map').innerHTML=`<div class="mapc glass"><div class="mapi"><img src="${MAP}" alt="Карта">${pins}</div></div>
+ const near=!locked&&spots(v).length>0,zoom=near&&!lp.full,z=zoom?area(v):null;
+ const pins=zoom?spots(v).map((s,j)=>{const ok=seen(v,j);return `<span class="pin spot${ok?' seen':''}" style="left:${(s.x-z.x)/z.w*100}%;top:${(s.y-z.y)/z.w*100}%"><span class="pc">${ic(s.ic)}</span><span class="pl">${s.sh||s.nm}</span></span>`}).join(''):LOCS.map((l,i)=>{const lk=i>p.max,here=i===p.at,sel=i===v;return `<button class="pin${lk?' lk':''}${here?' here':''}${sel?' sel':''}" style="left:${l.x}%;top:${l.y}%" data-view="${i}" aria-label="${lk?'Закрыто':l.nm}"><span class="pc">${lk?ic('lock'):ic(l.ic)}</span>${lk?'':`<span class="pl">${here?'Вы здесь · ':''}${l.nm}</span>`}</button>`}).join('');
+ const key=zoom?v:-1,move=mapKey!==null&&mapKey!==key;mapKey=key;
+ $('map').innerHTML=`<div class="mapc glass"><div class="mapi${zoom?' near':''}${move?' move':''}"><img src="${MAP}" alt="Карта"${z?` style="transform:scale(${100/z.w}) translate(${-z.x}%,${-z.y}%)"`:''}>${pins}</div>${near?`<button class="mapz" data-full>${zoom?'Вся карта':'Места рядом'}</button>`:''}</div>
  <div class="chap">${LOCS.map((l,i)=>`<button class="${i===v?'cur':''}${i>p.max?' lk':''}" data-view="${i}"><b><span>${l.ch}</span>${i>p.max?IC.lock.replace('<svg','<svg width="14" height="14"'):''}</b><small>${i>p.max?'Ещё не открыто':l.nm}</small></button>`).join('')}</div>
- <div class="locp glass"><h3>${locked?'???':L.nm}</h3><p>${locked?'Это место ещё не открыто. '+W.gm+' скажет, когда вы туда доберётесь.':L.d}</p>${v===p.at?'':'<p class="hint" style="margin:0">Когда команда придёт сюда, место отметит '+W.gm.toLowerCase()+'.</p>'}</div>`;
+ <div class="locp glass"><h3>${locked?'???':L.nm}</h3><p>${locked?'Это место ещё не открыто. '+W.gm+' скажет, когда вы туда доберётесь.':L.d}</p>${near?`<div class="spl"><h4>Куда можно пойти<small>были в ${seenN(v)} из ${spots(v).length}</small></h4><ul>${spots(v).map((s,j)=>{const ok=seen(v,j);return `<li class="${ok?'seen':''}"><span class="pc">${ic(s.ic)}</span><b>${s.nm}</b><small>${ok?'✓ Уже были':'Ещё не были'}</small></li>`}).join('')}</ul></div>`:''}${v===p.at?'':'<p class="hint" style="margin:0">Когда команда придёт сюда, место отметит '+W.gm.toLowerCase()+'.</p>'}</div>`;
 }
 function renderRoll(){
  const h=H[st.hero],p=P(),sh=H_();
@@ -179,12 +189,15 @@ function beat(b,i,sid,cur){
  if(b.k==='fight')h+=`<div class="act"><div class="ah">Счёт боя: ${FOES.find(f=>f.k===b.foe).nm}</div>${fightBox(b.foe)}</div>`;
  if(b.fl||b.k==='fight'||(b.r&&sid!=='prep'))h+=flakeBar(b.fl,b.all);
  if(b.k==='fight')h+=powBar(team());else if(b.pw)h+=powBar(b.pw);
- if(b.k==='places')h+=b.o.map((p,j)=>`<div class="place"><h4>${p.p}${hq(id+'/'+j)}</h4>${p.x}${p.r?rollBox(p.r):''}${p.r||p.fl?flakeBar(p.fl):''}${p.c?`<div class="acts">${clueBtn(p.c)}</div>`:''}${p.gift?giftBar():''}</div>`).join('');
+ const pl=SC.find(s=>s.id===sid).locs?.[0];
+ if(b.k==='places')h+=b.o.map((p,j)=>`<div class="place"${spots(pl)[j]?` data-spot="${pl}:${j}"`:''}><h4>${p.p}${hq(id+'/'+j)}</h4>${p.x}${p.r?rollBox(p.r):''}${p.r||p.fl?flakeBar(p.fl):''}${p.c?`<div class="acts">${clueBtn(p.c)}</div>`:''}${p.gift?giftBar():''}${spots(pl)[j]?`<div class="acts">${seenBtn(pl,j)}</div>`:''}</div>`).join('');
  let acts='';
  if(b.c)acts+=clueBtn(b.c);
  acts+=`<button class="btn${dn?' ghost':''}" data-gdone="${id}">${dn?'Вернуть шаг':'Готово, дальше'}</button>`;
  return h+`<div class="acts">${acts}</div></article>`;
 }
+/* отметка видна на карте у всех игроков */
+function seenBtn(l,j,name){const on=seen(l,j);return `<button class="chip${on?' on':''}" data-gseen="${l}:${j}" aria-pressed="${on}">${on?'✓ ':''}${name||(on?'Были здесь, отмечено на карте':'Отметить на карте: были здесь')}</button>`}
 function giftBar(){const cur=G.h[giftHero()].gift;return `<div class="acts">${(HOST.giftOrder||Object.keys(GIFTS)).map(k=>[k,GIFTS[k]]).map(([k,v])=>`<button class="btn${cur===k?'':' ghost'}" data-ggift="${k}">${cur===k?'✓ ':''}${v[1]}</button>`).join('')}</div>`}
 function renderGm(){
  const g=gst(),sc=SC[g.sc];
@@ -195,7 +208,7 @@ function renderGm(){
  const locRow=locs.length?`<div class="locrow">${locs.map(l=>l===G.at?`<span class="here2">★ Команда здесь: ${LOCS[l].nm}</span>`:`<button class="btn" data-gmoveto="${l}">Команда пришла: ${LOCS[l].nm}</button>`).join('')}</div>`:'';
  $('gScene').innerHTML=`<div class="sch"><h2>${sc.nm}</h2><p class="meta">Примерно ${sc.time}</p></div><div class="goal"><b>Цель сцены:</b> ${sc.goal}</div>${locRow}${sc.beats.map((b,i)=>beat(b,i,sc.id,i===curI)).join('')}
   <div class="nextsc">${g.sc>0?`<button class="btn ghost" data-gstep="${g.sc-1}">← ${SC[g.sc-1].nm}</button>`:'<span></span>'}${g.sc<SC.length-1?`<button class="btn" data-gstep="${g.sc+1}">${SC[g.sc+1].nm} →</button>`:''}</div>`;
- $('gLoc').innerHTML=`<div class="gloc"><small>${LOCS[G.at].ch}</small><b>${LOCS[G.at].nm}</b></div><div class="grow"><button class="btn ghost pm" data-gmove="-1" aria-label="Назад"${G.at===0?' disabled':''}>←</button><button class="btn ghost pm" data-gmove="1" aria-label="Дальше"${G.at===LOCS.length-1?' disabled':''}>→</button></div>`;
+ $('gLoc').innerHTML=`<div class="gloc"><small>${LOCS[G.at].ch}</small><b>${LOCS[G.at].nm}</b></div><div class="grow"><button class="btn ghost pm" data-gmove="-1" aria-label="Назад"${G.at===0?' disabled':''}>←</button><button class="btn ghost pm" data-gmove="1" aria-label="Дальше"${G.at===LOCS.length-1?' disabled':''}>→</button></div>${spots(G.at).length?`<p class="hint">Где уже были, отметка видна игрокам на карте:</p><div class="acts who-at">${spots(G.at).map((s,j)=>seenBtn(G.at,j,s.sh||s.nm)).join('')}</div>`:''}`;
  $('gRules').innerHTML=RULES.map(r=>`<p>${r}</p>`).join('');
  $('gHeroes').innerHTML=(PL.hostHero?`<div class="who"><b>Кто ведёт игру</b><p class="hint">Герой ведущего выходит из истории, и сценарий меняется.</p><div class="acts">${[['','Не герой'],...ORDER.map(id=>[id,H[id].name])].map(([id,n])=>`<button class="chip${(out||'')===id?' on':''}" data-gout="${id}" aria-pressed="${(out||'')===id}">${n}</button>`).join('')}</div></div>`:'')+team().map(id=>{const h=H[id],s2=G.h[id];return `<div class="gh" style="--hc:${h.acc}"><div class="ava"><img src="${art(id)}" alt=""></div><div><b>${h.name}</b>${s2.fl?'':` <span class="frzt">❄ ${froz(id)}</span>`}
   <div class="fls"><button class="btn ghost pm" data-gpm="${id}:-1" aria-label="Минус ${W.tok.toLowerCase()}">−</button>${gflakes(id,s2.fl)}<button class="btn ghost pm" data-gpm="${id}:1" aria-label="Плюс ${W.tok.toLowerCase()}">+</button></div>
@@ -221,6 +234,10 @@ document.addEventListener('click',e=>{
  if(d.hint){openHint(d.hint,t);return}
  if(d.gsel!==undefined){gSel=+d.gsel;renderGm();return}
  if(d.gout!==undefined){setOut(d.gout||null);render();return}
+ if(d.gseen){const [l,j]=d.gseen.split(':');setSeen(+l,+j,!seen(+l,+j));render();return}
+ /* открыли улику или подарок прямо в месте: значит, там побывали */
+ const at=t.closest('[data-spot]')?.dataset.spot.split(':');
+ if(at&&(d.ggift||d.gclue!==undefined&&!G.cl.includes(+d.gclue)))setSeen(+at[0],+at[1],true);
  if(d.ggift){setHero(giftHero(),{gift:G.h[giftHero()].gift===d.ggift?'':d.ggift});render();return}
  if(d.gstep!==undefined){gst().sc=+d.gstep;render();scrollTo({top:0});return}
  if(d.gdone){const g=gst();g.done[d.gdone]=!g.done[d.gdone];render();if(g.done[d.gdone]){const sc=SC[g.sc],i=sc.beats.findIndex((b,j)=>!g.done[sc.id+'-'+j]);if(i>=0)$('b-'+sc.id+'-'+i)?.scrollIntoView({block:'start',behavior:'smooth'})}return}
@@ -236,7 +253,7 @@ document.addEventListener('click',e=>{
  if(d.grr){const [id,dl]=d.grr.split(':');setHero(id,{rr:Math.min(H[id].rr,Math.max(0,G.h[id].rr+ +dl))});render();return}
  if(d.gclue!==undefined){const i=+d.gclue;setClues(G.cl.includes(i)?G.cl.filter(x=>x!==i):[...G.cl,i]);render();return}
  if(t.id==='gReset'){if(!gArmed){gArmed=true;t.textContent='Точно? Нажмите ещё раз';setTimeout(()=>{gArmed=false;if(st.gm)render()},3000);return}
-  gArmed=false;const keep=out;G=freshG();if(keep)G.h[keep].rr=HOSTING;sync();link.host({loc:{at:0,max:0},h:structuredClone(G.h),cl:[]});gSel=null;st.g=null;gPanel(false);render();scrollTo({top:0});return}
+  gArmed=false;const keep=out;G=freshG();if(keep)G.h[keep].rr=HOSTING;sync();link.host({loc:{at:0,max:0},h:structuredClone(G.h),cl:[],seen:[]});gSel=null;st.g=null;gPanel(false);render();scrollTo({top:0});return}
  if(d.cand){st.cand=d.cand;render();return}
  if(d.step){cycle(+d.step);return}
  if(d.lead!==undefined){st.lead=!st.lead;render();document.querySelector('[data-lead]')?.focus({preventScroll:true});return}
@@ -252,7 +269,8 @@ document.addEventListener('click',e=>{
  const p=st.hero&&P();if(!p)return;
  if(d.used!==undefined){setHero(st.hero,{used:!H_().used});render();return}
  if(d.sk!==undefined){skTip=skTip===+d.sk?null:+d.sk;render();return}
- if(d.view!==undefined){p.view=+d.view;render();return}
+ if(d.full!==undefined){p.full=!p.full;render();return}
+ if(d.view!==undefined){p.view=+d.view;p.full=false;render();return}
  if(d.st!==undefined){p.stat=+d.st;render();return}
  if(d.bon){p.bon=p.bon.includes(d.bon)?p.bon.filter(x=>x!==d.bon):[...p.bon,d.bon];render();return}
  if(t.id==='throw'){p.last=1+Math.floor(Math.random()*6);save();renderRoll();showOut(true);return}

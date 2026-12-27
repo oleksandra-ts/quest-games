@@ -307,6 +307,12 @@ begin
     st := st || jsonb_build_object('cl', (select coalesce(jsonb_agg(distinct i), '[]'::jsonb)
       from (select quest.int_in(e, 0, v_clues - 1) i from jsonb_array_elements(p_patch->'cl') e) q where i is not null));
   end if;
+  -- где уже были внутри главы: «глава-место»
+  if jsonb_typeof(p_patch->'seen') = 'array' then
+    st := st || jsonb_build_object('seen', (select coalesce(jsonb_agg(e), '[]'::jsonb) from
+      (select distinct e from jsonb_array_elements(p_patch->'seen') e
+        where jsonb_typeof(e) = 'string' and e#>>'{}' ~ '^[0-9]{1,2}-[0-9]{1,2}$' limit 100) q));
+  end if;
   if jsonb_typeof(p_patch->'h') = 'object' then
     for k, v in select * from jsonb_each(p_patch->'h') loop
       h := st->'h'->k;

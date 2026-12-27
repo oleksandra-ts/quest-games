@@ -54,6 +54,11 @@ await test('ведущий открывает места, улики и пода
   assert.deepEqual(d.state.cl, [1]); assert.equal(d.state.h.x.fl, 3); assert.ok(!('zzz' in d.state.h));
   for (const w of ['МЕСТО-ДВА', 'УЛИКА-Б', 'ПОДАРОК-2']) assert.ok(s.includes(w), w);
   for (const w of ['МЕСТО-ТРИ', 'УЛИКА-А', 'ПОДАРОК-1', '222']) assert.ok(!s.includes(w), w) });
+await test('ведущий отмечает места, лишнее отбрасывается, игрок отметить не может', async () => {
+  await ok('quest_host_set', {p_token: H1, p_patch: {seen: ['1-0', '1-0', '1-3', '<b>', 5, {a: 1}, '1-2-3']}});
+  assert.deepEqual((await ok('quest_load', {p_token: P1})).state.seen.sort(), ['1-0', '1-3']);
+  await no('quest_host_set', {p_token: P1, p_patch: {seen: []}}, /host_only/);
+  await ok('quest_host_set', {p_token: H1, p_patch: {seen: []}}) });
 await test('вход в одну игру не даёт ни данных, ни картинок другой', async () => {
   assert.ok(!JSON.stringify(await ok('quest_load', {p_token: H1})).includes('TWO')); assert.equal(await ok('quest_file', {p_token: H1, p_name: 'two-pic'}), null);
   assert.equal(Buffer.from((await ok('quest_file', {p_token: P1, p_name: 'one-pic'})).data, 'base64').toString(), 'картинка');

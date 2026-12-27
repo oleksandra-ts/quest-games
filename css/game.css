@@ -584,3 +584,36 @@ body.frozen[data-view=hero] #bg img,body.frozen[data-view=pick] #bg img{filter:s
 .who .hint{margin:4px 0 0}
 .who .chip{min-height:44px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:800}
 @media(prefers-reduced-motion:reduce){.lead i,.lead i::after{transition:none}}
+
+/* места внутри главы: карта приближается к ним */
+.mapc{position:relative}
+.mapi img{transform-origin:0 0}
+.mapi.move img{animation:mapmove .55s ease-out}
+@keyframes mapmove{from{transform:none}}
+.mapi.move:not(.near) img,.mapi.move .spot{animation:mapfade .5s ease-out}
+@keyframes mapfade{from{opacity:0}}
+.pin.spot .pc{border-color:var(--gold);background:#1a1430e6;box-shadow:0 0 0 4px #ffd36e2e,0 0 18px #ffd36e99}
+.pin.spot .pc svg{color:var(--gold)}
+.mapi .pin.spot .pl{display:block;border-color:#ffd36e88;color:#fff}
+.pin.spot .pc{position:relative}
+.pin.spot.seen .pc{border-color:#8fe3b0;background:#0b2a22e6;box-shadow:none}
+.pin.spot.seen .pc svg{color:#8fe3b0;opacity:.55}
+.pin.spot.seen .pc::after{content:"✓";position:absolute;right:-7px;top:-7px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#8fe3b0;color:#06281b;font:800 13px/1 Nunito,sans-serif}
+.pin.spot.seen .pl{border-color:#8fe3b066;color:#b9d9c8}
+.mapi .pin.spot:not(.sel) .pl{display:block}
+.mapz{position:absolute;z-index:3;right:18px;top:18px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid #ffffff55;background:#081430e6;color:#fff;font-weight:800;font-size:13.5px}
+@media(max-width:640px){.mapz{position:static;display:block;width:100%;margin-top:8px;min-height:44px;font-size:14.5px}.pin.spot{gap:2px}.pin.spot .pl{font-size:11.5px;padding:1px 7px}}
+.spl{margin:4px 0 10px}
+.spl h4{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 6px;font:700 19px Philosopher,serif;color:var(--gold)}
+.spl h4 small{font:700 13px Nunito,sans-serif;color:#c6d2f2}
+.spl ul{list-style:none;margin:0;padding:0}
+.spl li{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #ffffff1a}
+.spl li b{color:#fff;font-size:15.5px;line-height:1.3}
+.spl li small{color:var(--gold);font-weight:700;font-size:13px;white-space:nowrap}
+.spl .pc{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--gold);color:var(--gold)}
+.spl .pc svg{width:55%;height:55%}
+.spl .seen b{color:#a9bbd6;font-weight:700}
+.spl .seen small{color:#8fe3b0}
+.spl .seen .pc{border-color:#8fe3b088;color:#8fe3b0}
+.who-at .chip,.place .chip{min-height:44px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:800}
+@media(prefers-reduced-motion:reduce){.mapi.move img,.mapi.move .spot{animation:none}}

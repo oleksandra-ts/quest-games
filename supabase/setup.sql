@@ -168,13 +168,14 @@ begin
   return n::int;
 end $$;
 
--- Состояние игры. Игрок получает только открытые места, найденные улики и подаренную вещь.
+-- Состояние игры. У закрытых мест игрок видит только название (или lk, если настоящее название выдаёт тайну),
+-- целиком получает только открытые места, найденные улики и подаренную вещь.
 create or replace function quest.view(g quest.games, p_role text) returns jsonb
 language sql stable set search_path = '' as $$
   select jsonb_build_object('ver', g.ver, 'state', g.state) ||
     case when p_role = 'host' then '{}'::jsonb else jsonb_build_object(
       'locs', (select coalesce(jsonb_agg(case when i - 1 <= (g.state->>'max')::int then l
-                 else jsonb_build_object('x', l->'x', 'y', l->'y', 'ch', l->'ch') end order by i), '[]'::jsonb)
+                 else jsonb_build_object('x', l->'x', 'y', l->'y', 'ch', l->'ch', 'nm', coalesce(l->'lk', l->'nm')) end order by i), '[]'::jsonb)
                  from jsonb_array_elements(g.host->'locs') with ordinality t(l, i)),
       'clues', (select coalesce(jsonb_agg(case when g.state->'cl' @> to_jsonb((i - 1)::int)
                  then jsonb_build_object('t', c->'t', 'x', c->'x') else 'null'::jsonb end order by i), '[]'::jsonb)
@@ -306,6 +307,12 @@ begin
   if jsonb_typeof(p_patch->'cl') = 'array' then
     st := st || jsonb_build_object('cl', (select coalesce(jsonb_agg(distinct i), '[]'::jsonb)
       from (select quest.int_in(e, 0, v_clues - 1) i from jsonb_array_elements(p_patch->'cl') e) q where i is not null));
+  end if;
+  -- где уже были внутри главы: «глава-место»
+  if jsonb_typeof(p_patch->'seen') = 'array' then
+    st := st || jsonb_build_object('seen', (select coalesce(jsonb_agg(e), '[]'::jsonb) from
+      (select distinct e from jsonb_array_elements(p_patch->'seen') e
+        where jsonb_typeof(e) = 'string' and e#>>'{}' ~ '^[0-9]{1,2}-[0-9]{1,2}$' limit 100) q));
   end if;
   if jsonb_typeof(p_patch->'h') = 'object' then
     for k, v in select * from jsonb_each(p_patch->'h') loop

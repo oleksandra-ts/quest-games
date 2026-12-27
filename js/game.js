@@ -1,4 +1,5 @@
 /* Общий движок игр. Имён, сюжета, улик и картинок здесь нет: они приходят из базы после пароля. */
+import {sound} from './sound.js?v=20261227-1';
 const WORDS={gm:'Ведущий',panel:'Пульт ведущего',link:'Связь с ведущим',advice:'Советы ведущему',tok:'Снежинка',toks:'Снежинки',frozen:'Герой заморожен',thaw:'Попроси друга разморозить тебя'};
 export function startGame({pack,files,gameId,api,askHost,onLogout}){
 const S=(p,f='none',w=2)=>`<svg viewBox="0 0 24 24" fill="${f}" stroke="${f==='none'?'currentColor':'none'}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -28,7 +29,7 @@ const tok=s=>s.includes('[[')?s.replace(/\[\[([\w*]+):([\s\S]*?)\|([\s\S]*?)\]\]
 const cook=x=>typeof x==='string'?tok(x):Array.isArray(x)?x.map(cook).filter((v,i)=>v!==''||x[i]===''):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,cook(v)])):x;
 const SRC=HOST?{locs:HOST.locs,clues:HOST.clues,gifts:HOST.gifts||{},scenes:HOST.scenes,foes:HOST.foes,hints:HOST.hints||{},rules:HOST.rules}:{locs:pack.locs,clues:pack.clues,gifts:pack.gifts,scenes:[],foes:[],hints:{},rules:[]};
 let LOCS,CLUES,GIFTS,SC,FOES,HINT,RULES;
-const TABS=[['hero','Герой','Hero','hero'],['map','Путь','Map','map'],['roll','Бросок','Dice','dice'],['clues','Улики','Clues','glass']];
+const TABS=[['hero','Герой','Hero','hero'],['map','Путь','Map','map'],['roll','Бросок','Dice','dice'],['clues','Улики','Clues','glass'],...(PL.relic?[['relic',PL.relic.tab,PL.relic.en,'relic']]:[])];
 
 const KEY='quest-player-'+gameId;
 const fresh=()=>({hero:null,cand:ORDER[Math.min(1,ORDER.length-1)],tab:'hero',p:{}});
@@ -42,6 +43,22 @@ const HOSTING=9;
 function sync(){out=PL.hostHero?ORDER.find(id=>G.h[id].rr===HOSTING)||null:null;
  const x=PL.hostHero?cook(SRC):SRC;LOCS=x.locs;CLUES=x.clues;GIFTS=x.gifts;SC=x.scenes;HINT=x.hints;RULES=x.rules;FOES=out?x.foes.map(f=>({...f,need:f.needOut||f.need})):x.foes}
 const team=()=>ORDER.filter(id=>id!==out);
+/* Места внутри главы (locs[i].spots: nm, sh коротко, ic, x, y в процентах карты). G.seen: где уже были, «глава-место» */
+const spots=l=>LOCS[l]?.spots||[];
+// подпись точки: у края карты прижата внутрь, над значком, если сразу под ним другая точка
+const side=l=>(l.x<27?' le':l.x>73?' ri':'')+(LOCS.some(o=>o.y>l.y&&o.y-l.y<18&&Math.abs(o.x-l.x)<16)?' up':'');
+// длинное название на телефоне переносится на пробеле ближе к середине
+const two=s=>{const m=s.length/2,k=[...s.matchAll(/ /g)].map(x=>x.index).sort((a,b)=>Math.abs(a-m)-Math.abs(b-m))[0];return k&&s.length>9?s.slice(0,k)+' <br>'+s.slice(k+1):s};
+// туман на карте: лежит, пока не открыто место till, потом рассеивается у всех на глазах
+const FOG=PL.fog||[];let fogWas=null;
+function fogs(z){const max=G.max,was=fogWas;fogWas=max;
+ return FOG.map(f=>{const off=max>=f.till;if(off&&(was===null||was>=f.till))return '';
+  const k=z?100/z.w:1;return `<span class="fog${off?' off':''}" style="left:${(f.x-(z?z.x:0))*k}%;top:${(f.y-(z?z.y:0))*k}%;width:${f.w*k}%;opacity:${f.o||1}"><i></i><i></i></span>`}).join('')}
+const seen=(l,j)=>(G.seen||[]).includes(l+'-'+j);
+const seenN=l=>spots(l).filter((_,j)=>seen(l,j)).length;
+function setSeen(l,j,on){if(!spots(l)[j]||seen(l,j)===on)return;const k=l+'-'+j;G.seen=on?[...G.seen||[],k]:G.seen.filter(x=>x!==k);link.host({seen:G.seen})}
+/* кусок карты, куда помещаются все места главы */
+function area(l){const s=spots(l),r=k=>{const v=s.map(p=>p[k]);return [Math.min(...v),Math.max(...v)]},[x0,x1]=r('x'),[y0,y1]=r('y'),w=Math.min(100,Math.max(34,x1-x0+14,y1-y0+18)),c=(a,b)=>Math.max(0,Math.min(100-w,(a+b-w)/2));return {x:c(x0,x1),y:c(y0,y1),w}}
 const giftHero=()=>HOST.giftHero===out?team()[0]:HOST.giftHero;
 /* id: чей герой у ведущего, null: ведёт не герой */
 function setOut(id){if(id===out)return;
@@ -51,11 +68,27 @@ sync();
 const num=(x,d,lo,hi)=>Number.isInteger(x)&&x>=lo&&x<=hi?x:d;
 /* свои изменения видны сразу, на сервер уходят по порядку */
 const link=api.link(pack.ver,{host:!!HOST,
- onState(d){const was=G.at;G=structuredClone(d.state);if(!HOST){SRC.locs=d.locs;SRC.clues=d.clues;SRC.gifts=d.gifts}sync();if(G.at!==was&&!st.gm)burst();render()},
+ onState(d){const was=G.at,mine=G.seen,old=G;G=structuredClone(d.state);if(HOST&&!G.seen)G.seen=mine;if(!HOST){SRC.locs=d.locs;SRC.clues=d.clues;SRC.gifts=d.gifts}sync();if(G.at!==was&&!st.gm)burst();news(old);render()},
  onOnline(v){if(online!==v){online=v;netLabel()}},onLogout});
 function setLoc(at,reset){G.at=at;G.max=reset?at:Math.max(G.max,at);link.host({loc:{at:G.at,max:G.max}})}
 function setHero(id,patch){Object.assign(G.h[id],patch);st.gm?link.host({h:{[id]:patch}}):link.player(id,patch)}
 function setClues(cl){G.cl=cl;link.host({cl})}
+/* Находка по частям (PL.relic): части открываются вместе с уликами, целой её делает ведущий.
+   Отметка «собрано» лежит среди отметок карты под главой, которой не бывает. st.relic: что этот телефон уже показал */
+const RL=PL.relic||null,MADE='99-0';
+const made=()=>(G.seen||[]).includes(MADE);
+const parts=()=>RL.parts.map((p,i)=>i).filter(i=>G.cl.includes(RL.parts[i].c));
+function setMade(on){if(on){const cl=[...new Set([...G.cl,...RL.parts.map(p=>p.c)])];if(cl.length>G.cl.length)setClues(cl)}
+ G.seen=[...(G.seen||[]).filter(x=>x!==MADE),...(on?[MADE]:[])];link.host({seen:G.seen})}
+const shown=()=>({p:parts(),m:made()});
+/* что изменилось у игроков: звук, а найденная часть открывает свою страничку */
+function news(old){
+ if(st.gm||!st.hero)return;
+ const fl=G.h[st.hero].fl,was=old?old.h[st.hero].fl:fl;
+ if(!fl&&was)sound.play('freeze');else if(fl&&!was)sound.play('magic');
+ if(RL){st.relic??={p:[],m:false};const have=parts();st.relic.p=st.relic.p.filter(i=>have.includes(i));if(!made())st.relic.m=false;
+  if(have.length>st.relic.p.length||made()&&!st.relic.m){if(st.tab!=='relic')scrollTo({top:0});st.tab='relic';$('kp').hidden=true;return}}
+ if(old&&(G.at!==old.at||G.cl.some(i=>!old.cl.includes(i))||G.h[st.hero].gift&&G.h[st.hero].gift!==old.h[st.hero].gift))sound.play('magic')}
 const H_=()=>G.h[st.hero];
 const $=i=>document.getElementById(i);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
@@ -90,12 +123,15 @@ function renderHero(){
  <div class="sbars">${h.s.map((v,i)=>`<div class="sb"><span class="gem">${ic(SIC[i])}</span><div><div class="sl"><span>${STATS[i]}</span><b>${v}</b></div><i style="--w:${v/3*100}%"></i></div></div>`).join('')}</div>
  <div class="pw"><div class="rune">${IC[h.ab[2]]}</div><div><b>${h.ab[0]} <em>· 1 раз за игру</em></b><small>${h.ab[1]}</small></div><button class="usedsm" data-used aria-pressed="${p.used}" aria-label="${p.used?'Сила использована':'Отметить, что сила использована'}" title="${p.used?'Сила использована':'Отметить, когда используешь'}">${p.used?'✓':''}</button></div>`;
 }
+let mapKey=null;
 function renderMap(){
  const lp=P(),p=G;const v=lp.view??p.at;const L=LOCS[v];const locked=v>p.max;
- const pins=LOCS.map((l,i)=>{const lk=i>p.max,here=i===p.at,sel=i===v;return `<button class="pin${lk?' lk':''}${here?' here':''}${sel?' sel':''}" style="left:${l.x}%;top:${l.y}%" data-view="${i}" aria-label="${lk?'Закрыто':l.nm}"><span class="pc">${lk?ic('lock'):ic(l.ic)}</span>${lk?'':`<span class="pl">${here?'Вы здесь · ':''}${l.nm}</span>`}</button>`}).join('');
- $('map').innerHTML=`<div class="mapc glass"><div class="mapi"><img src="${MAP}" alt="Карта">${pins}</div></div>
- <div class="chap">${LOCS.map((l,i)=>`<button class="${i===v?'cur':''}${i>p.max?' lk':''}" data-view="${i}"><b><span>${l.ch}</span>${i>p.max?IC.lock.replace('<svg','<svg width="14" height="14"'):''}</b><small>${i>p.max?'Ещё не открыто':l.nm}</small></button>`).join('')}</div>
- <div class="locp glass"><h3>${locked?'???':L.nm}</h3><p>${locked?'Это место ещё не открыто. '+W.gm+' скажет, когда вы туда доберётесь.':L.d}</p>${v===p.at?'':'<p class="hint" style="margin:0">Когда команда придёт сюда, место отметит '+W.gm.toLowerCase()+'.</p>'}</div>`;
+ const near=!locked&&spots(v).length>0,zoom=near&&!lp.full,z=zoom?area(v):null;
+ const pins=zoom?spots(v).map((s,j)=>{const ok=seen(v,j);return `<span class="pin spot${ok?' seen':''}" style="left:${(s.x-z.x)/z.w*100}%;top:${(s.y-z.y)/z.w*100}%"><span class="pc">${ic(s.ic)}</span><span class="pl">${s.sh||s.nm}</span></span>`}).join(''):LOCS.map((l,i)=>{const lk=i>p.max,here=i===p.at,sel=i===v;return `<button class="pin${side(l)}${lk?' lk':''}${here?' here':''}${sel?' sel':''}" style="left:${l.x}%;top:${l.y}%" data-view="${i}" aria-label="${(l.nm||'')+(lk?' Закрыто':'')}"><span class="pc">${lk?ic('lock'):ic(l.ic)}</span>${l.nm?`<span class="pl">${here?'<i>Вы здесь · </i>':''}${two(l.nm)}</span>`:''}</button>`}).join('');
+ const key=zoom?v:-1,move=mapKey!==null&&mapKey!==key;mapKey=key;
+ $('map').innerHTML=`<div class="mapc glass"><div class="mapi${zoom?' near':''}${move?' move':''}"><img src="${MAP}" alt="Карта"${z?` style="transform:scale(${100/z.w}) translate(${-z.x}%,${-z.y}%)"`:''}>${fogs(z)}${pins}</div>${near?`<button class="mapz" data-full>${zoom?'Вся карта':'Места рядом'}</button>`:''}</div>
+ <div class="chap">${LOCS.map((l,i)=>`<button class="${i===v?'cur':''}${i>p.max?' lk':''}" data-view="${i}"><b><span>${l.ch}</span>${i>p.max?IC.lock.replace('<svg','<svg width="14" height="14"'):''}</b><small>${l.nm||'Ещё не открыто'}</small></button>`).join('')}</div>
+ <div class="locp glass"><h3>${L.nm||'???'}</h3><p>${locked?'Вы сюда ещё не дошли. '+W.gm+' откроет это место, когда придёт время.':L.d}</p>${near?`<div class="spl"><h4>Куда можно пойти<small>были в ${seenN(v)} из ${spots(v).length}</small></h4><ul>${spots(v).map((s,j)=>{const ok=seen(v,j);return `<li class="${ok?'seen':''}"><span class="pc">${ic(s.ic)}</span><b>${s.nm}</b><small>${ok?'✓ Уже были':'Ещё не были'}</small></li>`}).join('')}</ul></div>`:''}${locked||v===p.at?'':'<p class="hint" style="margin:0">Когда команда придёт сюда, место отметит '+W.gm.toLowerCase()+'.</p>'}</div>`;
 }
 function renderRoll(){
  const h=H[st.hero],p=P(),sh=H_();
@@ -117,6 +153,29 @@ function renderClues(){
  const p=P();
  $('clues').innerHTML=CLUES.map((c,i)=>{const g=G.cl.includes(i),o=p.open===i;return `<div class="cr${g?' got':''}"><span class="no">${String(i+1).padStart(2,'0')}</span><div>${g?`<b>${c.t}</b>${o?`<p>${c.x}</p>`:''}`:`<span class="lk">${ic('lock')}Улика ещё не найдена</span>`}</div>${g?`<button class="pill" data-open="${i}">${o?'Скрыть':'Читать'}</button>`:'<span></span>'}</div>`}).join('');
 }
+let relT=[];const coming=new Set();
+const later=(f,ms)=>relT.push(setTimeout(f,ms));
+function renderRelic(){
+ const box=$('relic'),have=parts(),done=made();
+ if(!box.firstChild)box.innerHTML=`<div class="rel glass orn"><div class="rst"><i class="aura"></i><i class="wave"></i><i class="wave"></i><i class="wave"></i><button class="rbt" data-ring aria-label="${RL.nm}">${RL.svg}</button></div><p class="rtx" role="status"></p></div><ul class="rls glass"></ul>`;
+ const rel=box.querySelector('.rel'),el=i=>rel.querySelector(`.rp[data-i="${i}"]`);
+ st.relic??=shown();
+ const add=have.filter(i=>!st.relic.p.includes(i)),join=done&&!st.relic.m;
+ RL.parts.forEach((p,i)=>{if(!have.includes(i))el(i).classList.remove('got','new');else if(!add.includes(i)&&!coming.has(i))el(i).classList.add('got')});
+ if(!done)rel.classList.remove('made','dzin');else if(!join&&!relT.length)rel.classList.add('made');
+ st.relic=shown();
+ add.forEach(i=>coming.add(i));
+ add.forEach((i,n)=>later(()=>{coming.delete(i);if(!parts().includes(i))return;const e=el(i);e.classList.add('got','new');sound.play('magic');const b=e.getBoundingClientRect();
+  for(const ms of [350,700,1050])later(()=>burst((b.left+b.width/2)/innerWidth,(b.top+b.height/2)/innerHeight),ms);later(()=>e.classList.remove('new'),2600)},450+n*1500));
+ if(join){const t=add.length?add.length*1500+1600:700;later(()=>{if(made()){rel.classList.add('made','making');sound.play('magic')}},t);later(()=>{if(made()){burst(.5,.35);burst(.5,.35);ring()}},t+1700);later(()=>{rel.classList.remove('making');relT=[];if(st.tab==='relic'&&!st.gm)render()},t+4800)}
+ else if(add.length)later(()=>{relT=[]},add.length*1500+3300);
+ rel.querySelector('.rbt').disabled=!done;
+ rel.querySelector('.rtx').innerHTML=done?RL.txt[2]:have.length===RL.parts.length?RL.txt[1]:`${RL.txt[0]} <b>${have.length}&nbsp;из&nbsp;${RL.parts.length}</b>`;
+ box.querySelector('.rls').innerHTML=RL.parts.map((p,i)=>{const g=have.includes(i),l=g&&CLUES[p.c]?.x?.match(/буква <b>(.)<\/b>/)?.[1];return `<li class="${g?'got':''}"><span class="rl">${l||(g?'✓':ic('lock'))}</span><b>${p.nm}</b>${g?`<button class="pill" data-part="${p.c}">Читать</button>`:'<small>Ещё не нашли</small>'}</li>`}).join('');
+}
+function ring(){const r=document.querySelector('.rel');if(!r)return;r.classList.remove('dzin');void r.offsetWidth;r.classList.add('dzin');sound.play('bell')}
+const sndIc=()=>S('<path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>'+(sound.on?'<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>':'<path d="M17 9.5l5 5M22 9.5l-5 5"/>'));
+function sndBtn(){const b=$('snd');b.innerHTML=sndIc();b.setAttribute('aria-pressed',sound.on);b.setAttribute('aria-label',sound.on?'Выключить звук':'Включить звук')}
 function renderKp(){
  $('code').innerHTML=[0,1,2].map(i=>`<span>${code[i]??''}</span>`).join('');
  $('keys').innerHTML=[1,2,3,4,5,6,7,8,9,'⌫',0,'✓'].map(k=>`<button data-key="${k}" aria-label="${k==='⌫'?'Стереть':k==='✓'?'Проверить':k}">${k}</button>`).join('');
@@ -138,9 +197,9 @@ function render(){
  $('mini').innerHTML=[0,1,2].map(k=>`<i class="${k<p.fl?'':'off'}">${ic('flake')}</i>`).join('');
  const nav=TABS.map(t=>`<button data-tab="${t[0]}" aria-current="${st.tab===t[0]}">`);
  $('side').innerHTML=TABS.map((t,i)=>nav[i]+`<small>${t[2]}</small><b>${t[1]}</b></button>`).join('');
- $('tabs').innerHTML=TABS.map((t,i)=>nav[i]+`${IC[t[3]]}${t[1]}</button>`).join('');
+ sndBtn();$('tabs').style.setProperty('--n',TABS.length);$('tabs').innerHTML=TABS.map((t,i)=>nav[i]+`${IC[t[3]]}${t[1]}</button>`).join('');
  for(const t of TABS)$('v-'+t[0]).classList.toggle('on',st.tab===t[0]);
- ({hero:renderHero,map:renderMap,roll:renderRoll,clues:renderClues})[st.tab]();
+ ({hero:renderHero,map:renderMap,roll:renderRoll,clues:renderClues,relic:renderRelic})[st.tab]();
  save();
 }
 const LAB={gm:'Для вас',read:'Читайте вслух',say:'Реплика персонажа',ask:'Спросите игроков',roll:'Бросок',places:'Места на выбор',fight:'Бой'};
@@ -179,12 +238,16 @@ function beat(b,i,sid,cur){
  if(b.k==='fight')h+=`<div class="act"><div class="ah">Счёт боя: ${FOES.find(f=>f.k===b.foe).nm}</div>${fightBox(b.foe)}</div>`;
  if(b.fl||b.k==='fight'||(b.r&&sid!=='prep'))h+=flakeBar(b.fl,b.all);
  if(b.k==='fight')h+=powBar(team());else if(b.pw)h+=powBar(b.pw);
- if(b.k==='places')h+=b.o.map((p,j)=>`<div class="place"><h4>${p.p}${hq(id+'/'+j)}</h4>${p.x}${p.r?rollBox(p.r):''}${p.r||p.fl?flakeBar(p.fl):''}${p.c?`<div class="acts">${clueBtn(p.c)}</div>`:''}${p.gift?giftBar():''}</div>`).join('');
+ const pl=SC.find(s=>s.id===sid).locs?.[0];
+ if(b.k==='places')h+=b.o.map((p,j)=>`<div class="place"${spots(pl)[j]?` data-spot="${pl}:${j}"`:''}><h4>${p.p}${hq(id+'/'+j)}</h4>${p.x}${p.r?rollBox(p.r):''}${p.r||p.fl?flakeBar(p.fl):''}${p.c?`<div class="acts">${clueBtn(p.c)}</div>`:''}${p.gift?giftBar():''}${spots(pl)[j]?`<div class="acts">${seenBtn(pl,j)}</div>`:''}</div>`).join('');
  let acts='';
+ if(b.made&&RL)acts+=`<button class="btn${made()?' ghost got':''}" data-gmade aria-pressed="${made()}">${made()?'✓ '+RL.host[1]:RL.host[0]}</button>`;
  if(b.c)acts+=clueBtn(b.c);
  acts+=`<button class="btn${dn?' ghost':''}" data-gdone="${id}">${dn?'Вернуть шаг':'Готово, дальше'}</button>`;
  return h+`<div class="acts">${acts}</div></article>`;
 }
+/* отметка видна на карте у всех игроков */
+function seenBtn(l,j,name){const on=seen(l,j);return `<button class="chip${on?' on':''}" data-gseen="${l}:${j}" aria-pressed="${on}">${on?'✓ ':''}${name||(on?'Были здесь, отмечено на карте':'Отметить на карте: были здесь')}</button>`}
 function giftBar(){const cur=G.h[giftHero()].gift;return `<div class="acts">${(HOST.giftOrder||Object.keys(GIFTS)).map(k=>[k,GIFTS[k]]).map(([k,v])=>`<button class="btn${cur===k?'':' ghost'}" data-ggift="${k}">${cur===k?'✓ ':''}${v[1]}</button>`).join('')}</div>`}
 function renderGm(){
  const g=gst(),sc=SC[g.sc];
@@ -195,7 +258,7 @@ function renderGm(){
  const locRow=locs.length?`<div class="locrow">${locs.map(l=>l===G.at?`<span class="here2">★ Команда здесь: ${LOCS[l].nm}</span>`:`<button class="btn" data-gmoveto="${l}">Команда пришла: ${LOCS[l].nm}</button>`).join('')}</div>`:'';
  $('gScene').innerHTML=`<div class="sch"><h2>${sc.nm}</h2><p class="meta">Примерно ${sc.time}</p></div><div class="goal"><b>Цель сцены:</b> ${sc.goal}</div>${locRow}${sc.beats.map((b,i)=>beat(b,i,sc.id,i===curI)).join('')}
   <div class="nextsc">${g.sc>0?`<button class="btn ghost" data-gstep="${g.sc-1}">← ${SC[g.sc-1].nm}</button>`:'<span></span>'}${g.sc<SC.length-1?`<button class="btn" data-gstep="${g.sc+1}">${SC[g.sc+1].nm} →</button>`:''}</div>`;
- $('gLoc').innerHTML=`<div class="gloc"><small>${LOCS[G.at].ch}</small><b>${LOCS[G.at].nm}</b></div><div class="grow"><button class="btn ghost pm" data-gmove="-1" aria-label="Назад"${G.at===0?' disabled':''}>←</button><button class="btn ghost pm" data-gmove="1" aria-label="Дальше"${G.at===LOCS.length-1?' disabled':''}>→</button></div>`;
+ $('gLoc').innerHTML=`<div class="gloc"><small>${LOCS[G.at].ch}</small><b>${LOCS[G.at].nm}</b></div><div class="grow"><button class="btn ghost pm" data-gmove="-1" aria-label="Назад"${G.at===0?' disabled':''}>←</button><button class="btn ghost pm" data-gmove="1" aria-label="Дальше"${G.at===LOCS.length-1?' disabled':''}>→</button></div>${spots(G.at).length?`<p class="hint">Где уже были, отметка видна игрокам на карте:</p><div class="acts who-at">${spots(G.at).map((s,j)=>seenBtn(G.at,j,s.sh||s.nm)).join('')}</div>`:''}`;
  $('gRules').innerHTML=RULES.map(r=>`<p>${r}</p>`).join('');
  $('gHeroes').innerHTML=(PL.hostHero?`<div class="who"><b>Кто ведёт игру</b><p class="hint">Герой ведущего выходит из истории, и сценарий меняется.</p><div class="acts">${[['','Не герой'],...ORDER.map(id=>[id,H[id].name])].map(([id,n])=>`<button class="chip${(out||'')===id?' on':''}" data-gout="${id}" aria-pressed="${(out||'')===id}">${n}</button>`).join('')}</div></div>`:'')+team().map(id=>{const h=H[id],s2=G.h[id];return `<div class="gh" style="--hc:${h.acc}"><div class="ava"><img src="${art(id)}" alt=""></div><div><b>${h.name}</b>${s2.fl?'':` <span class="frzt">❄ ${froz(id)}</span>`}
   <div class="fls"><button class="btn ghost pm" data-gpm="${id}:-1" aria-label="Минус ${W.tok.toLowerCase()}">−</button>${gflakes(id,s2.fl)}<button class="btn ghost pm" data-gpm="${id}:1" aria-label="Плюс ${W.tok.toLowerCase()}">+</button></div>
@@ -205,7 +268,7 @@ function renderGm(){
   <div style="margin-top:12px">${fightBox(fo.k)}</div><p class="hint">${fo.note}</p>`;
  $('gClues').innerHTML=CLUES.map((c,i)=>{const gt=G.cl.includes(i);return `<div class="gcl${gt?' got':''}"><span class="no">${i+1}</span><div><b>${c.t}</b><br><small>Код: ${c.code}</small></div><button class="chip${gt?' on':''}" data-gclue="${i}">${gt?'Открыта':'Открыть'}</button></div>`}).join('');
  const v=gSel??G.at;
- const pins=LOCS.map((l,i)=>`<button class="pin${i===G.at?' here':''}${i===v?' sel':''}" style="left:${l.x}%;top:${l.y}%" data-gsel="${i}" aria-label="${l.nm}"><span class="pc">${ic(l.ic)}</span>${i===v||i===G.at?`<span class="pl">${l.nm}</span>`:''}</button>`).join('');
+ const pins=LOCS.map((l,i)=>`<button class="pin${side(l)}${i===G.at?' here':''}${i===v?' sel':''}" style="left:${l.x}%;top:${l.y}%" data-gsel="${i}" aria-label="${l.nm}"><span class="pc">${ic(l.ic)}</span>${i===v||i===G.at?`<span class="pl">${two(l.nm)}</span>`:''}</button>`).join('');
  $('gMap').innerHTML=`<div class="gmap"><img src="${MAP}" alt="Карта">${pins}</div>${v!==G.at?`<div class="grow"><button class="btn" data-gmove="sel">Перенести команду: ${LOCS[v].nm}</button></div>`:''}`;
 }
 function setHash(){const h=st.gm?'gm':st.hero?H[st.hero].key:'';if(location.hash.slice(1)!==h)history.replaceState(null,'',h?'#'+h:location.pathname+location.search)}
@@ -221,6 +284,13 @@ document.addEventListener('click',e=>{
  if(d.hint){openHint(d.hint,t);return}
  if(d.gsel!==undefined){gSel=+d.gsel;renderGm();return}
  if(d.gout!==undefined){setOut(d.gout||null);render();return}
+ if(d.gmade!==undefined){setMade(!made());burst();render();return}
+ if(t.id==='snd'){sound.toggle();sndBtn();return}
+ if(d.ring!==undefined){if(made()&&!relT.length)ring();return}
+ if(d.gseen){const [l,j]=d.gseen.split(':');setSeen(+l,+j,!seen(+l,+j));render();return}
+ /* открыли улику или подарок прямо в месте: значит, там побывали */
+ const at=t.closest('[data-spot]')?.dataset.spot.split(':');
+ if(at&&(d.ggift||d.gclue!==undefined&&!G.cl.includes(+d.gclue)))setSeen(+at[0],+at[1],true);
  if(d.ggift){setHero(giftHero(),{gift:G.h[giftHero()].gift===d.ggift?'':d.ggift});render();return}
  if(d.gstep!==undefined){gst().sc=+d.gstep;render();scrollTo({top:0});return}
  if(d.gdone){const g=gst();g.done[d.gdone]=!g.done[d.gdone];render();if(g.done[d.gdone]){const sc=SC[g.sc],i=sc.beats.findIndex((b,j)=>!g.done[sc.id+'-'+j]);if(i>=0)$('b-'+sc.id+'-'+i)?.scrollIntoView({block:'start',behavior:'smooth'})}return}
@@ -236,7 +306,7 @@ document.addEventListener('click',e=>{
  if(d.grr){const [id,dl]=d.grr.split(':');setHero(id,{rr:Math.min(H[id].rr,Math.max(0,G.h[id].rr+ +dl))});render();return}
  if(d.gclue!==undefined){const i=+d.gclue;setClues(G.cl.includes(i)?G.cl.filter(x=>x!==i):[...G.cl,i]);render();return}
  if(t.id==='gReset'){if(!gArmed){gArmed=true;t.textContent='Точно? Нажмите ещё раз';setTimeout(()=>{gArmed=false;if(st.gm)render()},3000);return}
-  gArmed=false;const keep=out;G=freshG();if(keep)G.h[keep].rr=HOSTING;sync();link.host({loc:{at:0,max:0},h:structuredClone(G.h),cl:[]});gSel=null;st.g=null;gPanel(false);render();scrollTo({top:0});return}
+  gArmed=false;const keep=out;G=freshG();if(keep)G.h[keep].rr=HOSTING;sync();link.host({loc:{at:0,max:0},h:structuredClone(G.h),cl:[],seen:[]});gSel=null;st.g=null;gPanel(false);render();scrollTo({top:0});return}
  if(d.cand){st.cand=d.cand;render();return}
  if(d.step){cycle(+d.step);return}
  if(d.lead!==undefined){st.lead=!st.lead;render();document.querySelector('[data-lead]')?.focus({preventScroll:true});return}
@@ -244,7 +314,7 @@ document.addEventListener('click',e=>{
  if(d.pick&&PL.hostHero&&st.lead===true){
   if(!HOST){wish(d.pick);askHost();return}
   setOut(d.pick);st.lead=false;st.gm=true;setHash();render();scrollTo({top:0});return}
- if(d.pick){st.hero=d.pick;st.tab='hero';setHash();render();scrollTo({top:0});return}
+ if(d.pick){st.hero=d.pick;st.tab='hero';if(RL)st.relic=shown();setHash();render();scrollTo({top:0});return}
  if(t.id==='change'){st.cand=st.hero;st.hero=null;setHash();render();return}
  if(d.tab){st.tab=d.tab;render();scrollTo({top:0});return}
  if(t.id==='openKp'){code='';$('msg').textContent='';renderKp();$('kp').hidden=false;return}
@@ -252,19 +322,21 @@ document.addEventListener('click',e=>{
  const p=st.hero&&P();if(!p)return;
  if(d.used!==undefined){setHero(st.hero,{used:!H_().used});render();return}
  if(d.sk!==undefined){skTip=skTip===+d.sk?null:+d.sk;render();return}
- if(d.view!==undefined){p.view=+d.view;render();return}
+ if(d.full!==undefined){p.full=!p.full;render();return}
+ if(d.view!==undefined){p.view=+d.view;p.full=false;render();return}
  if(d.st!==undefined){p.stat=+d.st;render();return}
  if(d.bon){p.bon=p.bon.includes(d.bon)?p.bon.filter(x=>x!==d.bon):[...p.bon,d.bon];render();return}
  if(t.id==='throw'){p.last=1+Math.floor(Math.random()*6);save();renderRoll();showOut(true);return}
  if(d.own){p.last=+d.own;save();renderRoll();showOut(true);return}
  if(d.reroll!==undefined){const sh=H_();if(sh.rr>0){setHero(st.hero,{rr:sh.rr-1});p.last=1+Math.floor(Math.random()*6);save();renderRoll();showOut(true)}return}
+ if(d.part!==undefined){p.open=+d.part;st.tab='clues';render();scrollTo({top:0});return}
  if(d.open!==undefined){p.open=p.open===+d.open?null:+d.open;render();return}
  if(d.key!==undefined){
   const k=d.key,m=$('msg');
   if(k==='⌫')code=code.slice(0,-1);
   else if(k==='✓'){const v=code;code='';renderKp();m.className='msg';m.textContent='Проверяю…';
    link.code(v).then(r=>{
-    if(r.ok){p.open=r.i;m.className='msg ok';m.textContent='Улика '+(r.i+1)+' открыта!';burst();setTimeout(()=>{$('kp').hidden=true;st.tab='clues';render()},900)}
+    if(r.ok){p.open=r.i;m.className='msg ok';m.textContent='Улика '+(r.i+1)+' открыта!';burst();setTimeout(()=>{$('kp').hidden=true;if(!RL?.parts.some(x=>x.c===r.i))st.tab='clues';render()},900)}
     else{m.className='msg fa';m.textContent=r.error==='wait'?'Слишком много попыток. Подожди пять минут':r.error==='net'?'Нет связи. Попробуй ещё раз':'Неверный код, попробуй ещё';$('code').classList.remove('shake');void $('code').offsetWidth;$('code').classList.add('shake')}
     save()});return}
   else if(code.length<3)code+=k;
@@ -290,7 +362,7 @@ const c=$('fx'),g=c.getContext('2d');let P2=[],extra=[];
 function rs(){c.width=innerWidth*devicePixelRatio;c.height=innerHeight*devicePixelRatio}rs();addEventListener('resize',rs);
 for(let i=0;i<34;i++)P2.push({k:'star',x:Math.random(),y:Math.random()*.7,r:Math.random()*1.6+.8,t:Math.random()*6.3,s:Math.random()*.03+.01});
 for(let i=0;i<46;i++)P2.push({k:'mote',x:Math.random(),y:Math.random(),r:Math.random()*1.8+.6,v:Math.random()*.0009+.0003,w:Math.random()*6.3,t:Math.random()*6.3});
-function burst(){if(reduce)return;for(let i=0;i<40;i++){const a=Math.random()*6.3,s=Math.random()*.006+.002;extra.push({x:.5,y:.55,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,r:Math.random()*2+1})}}
+function burst(bx=.5,by=.55){if(reduce)return;for(let i=0;i<40;i++){const a=Math.random()*6.3,s=Math.random()*.006+.002;extra.push({x:bx,y:by,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,r:Math.random()*2+1})}}
 function star4(x,y,r,a,col){g.globalAlpha=a;const gr=g.createRadialGradient(x,y,0,x,y,r*5);gr.addColorStop(0,col);gr.addColorStop(1,'transparent');g.fillStyle=gr;g.beginPath();g.arc(x,y,r*5,0,6.3);g.fill();g.fillStyle='#fff8e0';g.beginPath();g.moveTo(x,y-r*4);g.lineTo(x+r*.6,y);g.lineTo(x,y+r*4);g.lineTo(x-r*.6,y);g.closePath();g.fill();g.beginPath();g.moveTo(x-r*4,y);g.lineTo(x,y+r*.6);g.lineTo(x+r*4,y);g.lineTo(x,y-r*.6);g.closePath();g.fill()}
 function frame(){
  const W=c.width,Hh=c.height,dp=devicePixelRatio,cs=getComputedStyle(document.documentElement),acc=cs.getPropertyValue('--acc').trim()||'#4fd0ff',acc2=cs.getPropertyValue('--acc2').trim()||acc;
@@ -314,11 +386,12 @@ function granted(){if(!HOST||!PL.hostHero)return;let id=null;try{id=sessionStora
 function clean(){
  if(st.g&&(typeof st.g!=='object'||!Number.isInteger(st.g.sc)||st.g.sc<0||st.g.sc>=SC.length||typeof st.g.done!=='object'))st.g=null;
  if(!ORDER.includes(st.hero))st.hero=null;if(!ORDER.includes(st.cand))st.cand=fresh().cand;if(!TABS.some(t=>t[0]===st.tab))st.tab='hero';
+ if(RL&&st.relic&&(!Array.isArray(st.relic.p)||typeof st.relic.m!=='boolean'))delete st.relic;
  for(const k of Object.keys(st.p||{})){const p=st.p[k];if(!ORDER.includes(k)||!p||typeof p!=='object'){delete st.p[k];continue}
   p.view=p.view==null?null:num(p.view,null,0,LOCS.length-1);p.stat=num(p.stat,1,0,2);p.last=p.last==null?null:num(p.last,null,1,6);p.open=p.open==null?null:num(p.open,null,0,CLUES.length-1);
   p.bon=Array.isArray(p.bon)?p.bon.filter(b=>['h','u','d'].includes(b)):[]}
 }
-const start=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.p)st=Object.assign(fresh(),s)}catch(e){}if(!st.p||typeof st.p!=='object')st.p={};clean();fromHash();setHash();render()};
+const start=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.p)st=Object.assign(fresh(),s)}catch(e){}if(!st.p||typeof st.p!=='object')st.p={};clean();fromHash();setHash();news();render()};
 if(innerWidth<980)document.querySelectorAll('.gside details').forEach((d,i)=>{if(i!==1)d.open=false});
 document.title=PL.title;$('gTitle').textContent=W.panel;$('gSub').textContent=PL.title;$('toGm').textContent=W.panel;$('hWho').textContent=W.advice;$('kpBy').textContent=W.gm+' называет три цифры';
 if(HOST){$('gResetNote').innerHTML=HOST.resetNote;}

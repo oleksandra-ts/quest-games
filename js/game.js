@@ -1,4 +1,5 @@
 /* Общий движок игр. Имён, сюжета, улик и картинок здесь нет: они приходят из базы после пароля. */
+import {sound} from './sound.js?v=20261227-1';
 const WORDS={gm:'Ведущий',panel:'Пульт ведущего',link:'Связь с ведущим',advice:'Советы ведущему',tok:'Снежинка',toks:'Снежинки',frozen:'Герой заморожен',thaw:'Попроси друга разморозить тебя'};
 export function startGame({pack,files,gameId,api,askHost,onLogout}){
 const S=(p,f='none',w=2)=>`<svg viewBox="0 0 24 24" fill="${f}" stroke="${f==='none'?'currentColor':'none'}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -28,7 +29,7 @@ const tok=s=>s.includes('[[')?s.replace(/\[\[([\w*]+):([\s\S]*?)\|([\s\S]*?)\]\]
 const cook=x=>typeof x==='string'?tok(x):Array.isArray(x)?x.map(cook).filter((v,i)=>v!==''||x[i]===''):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,cook(v)])):x;
 const SRC=HOST?{locs:HOST.locs,clues:HOST.clues,gifts:HOST.gifts||{},scenes:HOST.scenes,foes:HOST.foes,hints:HOST.hints||{},rules:HOST.rules}:{locs:pack.locs,clues:pack.clues,gifts:pack.gifts,scenes:[],foes:[],hints:{},rules:[]};
 let LOCS,CLUES,GIFTS,SC,FOES,HINT,RULES;
-const TABS=[['hero','Герой','Hero','hero'],['map','Путь','Map','map'],['roll','Бросок','Dice','dice'],['clues','Улики','Clues','glass']];
+const TABS=[['hero','Герой','Hero','hero'],['map','Путь','Map','map'],['roll','Бросок','Dice','dice'],['clues','Улики','Clues','glass'],...(PL.relic?[['relic',PL.relic.tab,PL.relic.en,'relic']]:[])];
 
 const KEY='quest-player-'+gameId;
 const fresh=()=>({hero:null,cand:ORDER[Math.min(1,ORDER.length-1)],tab:'hero',p:{}});
@@ -67,11 +68,27 @@ sync();
 const num=(x,d,lo,hi)=>Number.isInteger(x)&&x>=lo&&x<=hi?x:d;
 /* свои изменения видны сразу, на сервер уходят по порядку */
 const link=api.link(pack.ver,{host:!!HOST,
- onState(d){const was=G.at,mine=G.seen;G=structuredClone(d.state);if(HOST&&!G.seen)G.seen=mine;if(!HOST){SRC.locs=d.locs;SRC.clues=d.clues;SRC.gifts=d.gifts}sync();if(G.at!==was&&!st.gm)burst();render()},
+ onState(d){const was=G.at,mine=G.seen,old=G;G=structuredClone(d.state);if(HOST&&!G.seen)G.seen=mine;if(!HOST){SRC.locs=d.locs;SRC.clues=d.clues;SRC.gifts=d.gifts}sync();if(G.at!==was&&!st.gm)burst();news(old);render()},
  onOnline(v){if(online!==v){online=v;netLabel()}},onLogout});
 function setLoc(at,reset){G.at=at;G.max=reset?at:Math.max(G.max,at);link.host({loc:{at:G.at,max:G.max}})}
 function setHero(id,patch){Object.assign(G.h[id],patch);st.gm?link.host({h:{[id]:patch}}):link.player(id,patch)}
 function setClues(cl){G.cl=cl;link.host({cl})}
+/* Находка по частям (PL.relic): части открываются вместе с уликами, целой её делает ведущий.
+   Отметка «собрано» лежит среди отметок карты под главой, которой не бывает. st.relic: что этот телефон уже показал */
+const RL=PL.relic||null,MADE='99-0';
+const made=()=>(G.seen||[]).includes(MADE);
+const parts=()=>RL.parts.map((p,i)=>i).filter(i=>G.cl.includes(RL.parts[i].c));
+function setMade(on){if(on){const cl=[...new Set([...G.cl,...RL.parts.map(p=>p.c)])];if(cl.length>G.cl.length)setClues(cl)}
+ G.seen=[...(G.seen||[]).filter(x=>x!==MADE),...(on?[MADE]:[])];link.host({seen:G.seen})}
+const shown=()=>({p:parts(),m:made()});
+/* что изменилось у игроков: звук, а найденная часть открывает свою страничку */
+function news(old){
+ if(st.gm||!st.hero)return;
+ const fl=G.h[st.hero].fl,was=old?old.h[st.hero].fl:fl;
+ if(!fl&&was)sound.play('freeze');else if(fl&&!was)sound.play('magic');
+ if(RL){st.relic??={p:[],m:false};const have=parts();st.relic.p=st.relic.p.filter(i=>have.includes(i));if(!made())st.relic.m=false;
+  if(have.length>st.relic.p.length||made()&&!st.relic.m){if(st.tab!=='relic')scrollTo({top:0});st.tab='relic';$('kp').hidden=true;return}}
+ if(old&&(G.at!==old.at||G.cl.some(i=>!old.cl.includes(i))||G.h[st.hero].gift&&G.h[st.hero].gift!==old.h[st.hero].gift))sound.play('magic')}
 const H_=()=>G.h[st.hero];
 const $=i=>document.getElementById(i);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
@@ -136,6 +153,29 @@ function renderClues(){
  const p=P();
  $('clues').innerHTML=CLUES.map((c,i)=>{const g=G.cl.includes(i),o=p.open===i;return `<div class="cr${g?' got':''}"><span class="no">${String(i+1).padStart(2,'0')}</span><div>${g?`<b>${c.t}</b>${o?`<p>${c.x}</p>`:''}`:`<span class="lk">${ic('lock')}Улика ещё не найдена</span>`}</div>${g?`<button class="pill" data-open="${i}">${o?'Скрыть':'Читать'}</button>`:'<span></span>'}</div>`}).join('');
 }
+let relT=[];const coming=new Set();
+const later=(f,ms)=>relT.push(setTimeout(f,ms));
+function renderRelic(){
+ const box=$('relic'),have=parts(),done=made();
+ if(!box.firstChild)box.innerHTML=`<div class="rel glass orn"><div class="rst"><i class="aura"></i><i class="wave"></i><i class="wave"></i><i class="wave"></i><button class="rbt" data-ring aria-label="${RL.nm}">${RL.svg}</button></div><p class="rtx" role="status"></p></div><ul class="rls glass"></ul>`;
+ const rel=box.querySelector('.rel'),el=i=>rel.querySelector(`.rp[data-i="${i}"]`);
+ st.relic??=shown();
+ const add=have.filter(i=>!st.relic.p.includes(i)),join=done&&!st.relic.m;
+ RL.parts.forEach((p,i)=>{if(!have.includes(i))el(i).classList.remove('got','new');else if(!add.includes(i)&&!coming.has(i))el(i).classList.add('got')});
+ if(!done)rel.classList.remove('made','dzin');else if(!join&&!relT.length)rel.classList.add('made');
+ st.relic=shown();
+ add.forEach(i=>coming.add(i));
+ add.forEach((i,n)=>later(()=>{coming.delete(i);if(!parts().includes(i))return;const e=el(i);e.classList.add('got','new');sound.play('magic');const b=e.getBoundingClientRect();
+  for(const ms of [350,700,1050])later(()=>burst((b.left+b.width/2)/innerWidth,(b.top+b.height/2)/innerHeight),ms);later(()=>e.classList.remove('new'),2600)},450+n*1500));
+ if(join){const t=add.length?add.length*1500+1600:700;later(()=>{if(made()){rel.classList.add('made','making');sound.play('magic')}},t);later(()=>{if(made()){burst(.5,.35);burst(.5,.35);ring()}},t+1700);later(()=>{rel.classList.remove('making');relT=[];if(st.tab==='relic'&&!st.gm)render()},t+4800)}
+ else if(add.length)later(()=>{relT=[]},add.length*1500+3300);
+ rel.querySelector('.rbt').disabled=!done;
+ rel.querySelector('.rtx').innerHTML=done?RL.txt[2]:have.length===RL.parts.length?RL.txt[1]:`${RL.txt[0]} <b>${have.length}&nbsp;из&nbsp;${RL.parts.length}</b>`;
+ box.querySelector('.rls').innerHTML=RL.parts.map((p,i)=>{const g=have.includes(i),l=g&&CLUES[p.c]?.x?.match(/буква <b>(.)<\/b>/)?.[1];return `<li class="${g?'got':''}"><span class="rl">${l||(g?'✓':ic('lock'))}</span><b>${p.nm}</b>${g?`<button class="pill" data-part="${p.c}">Читать</button>`:'<small>Ещё не нашли</small>'}</li>`}).join('');
+}
+function ring(){const r=document.querySelector('.rel');if(!r)return;r.classList.remove('dzin');void r.offsetWidth;r.classList.add('dzin');sound.play('bell')}
+const sndIc=()=>S('<path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>'+(sound.on?'<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>':'<path d="M17 9.5l5 5M22 9.5l-5 5"/>'));
+function sndBtn(){const b=$('snd');b.innerHTML=sndIc();b.setAttribute('aria-pressed',sound.on);b.setAttribute('aria-label',sound.on?'Выключить звук':'Включить звук')}
 function renderKp(){
  $('code').innerHTML=[0,1,2].map(i=>`<span>${code[i]??''}</span>`).join('');
  $('keys').innerHTML=[1,2,3,4,5,6,7,8,9,'⌫',0,'✓'].map(k=>`<button data-key="${k}" aria-label="${k==='⌫'?'Стереть':k==='✓'?'Проверить':k}">${k}</button>`).join('');
@@ -157,9 +197,9 @@ function render(){
  $('mini').innerHTML=[0,1,2].map(k=>`<i class="${k<p.fl?'':'off'}">${ic('flake')}</i>`).join('');
  const nav=TABS.map(t=>`<button data-tab="${t[0]}" aria-current="${st.tab===t[0]}">`);
  $('side').innerHTML=TABS.map((t,i)=>nav[i]+`<small>${t[2]}</small><b>${t[1]}</b></button>`).join('');
- $('tabs').innerHTML=TABS.map((t,i)=>nav[i]+`${IC[t[3]]}${t[1]}</button>`).join('');
+ sndBtn();$('tabs').style.setProperty('--n',TABS.length);$('tabs').innerHTML=TABS.map((t,i)=>nav[i]+`${IC[t[3]]}${t[1]}</button>`).join('');
  for(const t of TABS)$('v-'+t[0]).classList.toggle('on',st.tab===t[0]);
- ({hero:renderHero,map:renderMap,roll:renderRoll,clues:renderClues})[st.tab]();
+ ({hero:renderHero,map:renderMap,roll:renderRoll,clues:renderClues,relic:renderRelic})[st.tab]();
  save();
 }
 const LAB={gm:'Для вас',read:'Читайте вслух',say:'Реплика персонажа',ask:'Спросите игроков',roll:'Бросок',places:'Места на выбор',fight:'Бой'};
@@ -201,6 +241,7 @@ function beat(b,i,sid,cur){
  const pl=SC.find(s=>s.id===sid).locs?.[0];
  if(b.k==='places')h+=b.o.map((p,j)=>`<div class="place"${spots(pl)[j]?` data-spot="${pl}:${j}"`:''}><h4>${p.p}${hq(id+'/'+j)}</h4>${p.x}${p.r?rollBox(p.r):''}${p.r||p.fl?flakeBar(p.fl):''}${p.c?`<div class="acts">${clueBtn(p.c)}</div>`:''}${p.gift?giftBar():''}${spots(pl)[j]?`<div class="acts">${seenBtn(pl,j)}</div>`:''}</div>`).join('');
  let acts='';
+ if(b.made&&RL)acts+=`<button class="btn${made()?' ghost got':''}" data-gmade aria-pressed="${made()}">${made()?'✓ '+RL.host[1]:RL.host[0]}</button>`;
  if(b.c)acts+=clueBtn(b.c);
  acts+=`<button class="btn${dn?' ghost':''}" data-gdone="${id}">${dn?'Вернуть шаг':'Готово, дальше'}</button>`;
  return h+`<div class="acts">${acts}</div></article>`;
@@ -243,6 +284,9 @@ document.addEventListener('click',e=>{
  if(d.hint){openHint(d.hint,t);return}
  if(d.gsel!==undefined){gSel=+d.gsel;renderGm();return}
  if(d.gout!==undefined){setOut(d.gout||null);render();return}
+ if(d.gmade!==undefined){setMade(!made());burst();render();return}
+ if(t.id==='snd'){sound.toggle();sndBtn();return}
+ if(d.ring!==undefined){if(made()&&!relT.length)ring();return}
  if(d.gseen){const [l,j]=d.gseen.split(':');setSeen(+l,+j,!seen(+l,+j));render();return}
  /* открыли улику или подарок прямо в месте: значит, там побывали */
  const at=t.closest('[data-spot]')?.dataset.spot.split(':');
@@ -270,7 +314,7 @@ document.addEventListener('click',e=>{
  if(d.pick&&PL.hostHero&&st.lead===true){
   if(!HOST){wish(d.pick);askHost();return}
   setOut(d.pick);st.lead=false;st.gm=true;setHash();render();scrollTo({top:0});return}
- if(d.pick){st.hero=d.pick;st.tab='hero';setHash();render();scrollTo({top:0});return}
+ if(d.pick){st.hero=d.pick;st.tab='hero';if(RL)st.relic=shown();setHash();render();scrollTo({top:0});return}
  if(t.id==='change'){st.cand=st.hero;st.hero=null;setHash();render();return}
  if(d.tab){st.tab=d.tab;render();scrollTo({top:0});return}
  if(t.id==='openKp'){code='';$('msg').textContent='';renderKp();$('kp').hidden=false;return}
@@ -285,13 +329,14 @@ document.addEventListener('click',e=>{
  if(t.id==='throw'){p.last=1+Math.floor(Math.random()*6);save();renderRoll();showOut(true);return}
  if(d.own){p.last=+d.own;save();renderRoll();showOut(true);return}
  if(d.reroll!==undefined){const sh=H_();if(sh.rr>0){setHero(st.hero,{rr:sh.rr-1});p.last=1+Math.floor(Math.random()*6);save();renderRoll();showOut(true)}return}
+ if(d.part!==undefined){p.open=+d.part;st.tab='clues';render();scrollTo({top:0});return}
  if(d.open!==undefined){p.open=p.open===+d.open?null:+d.open;render();return}
  if(d.key!==undefined){
   const k=d.key,m=$('msg');
   if(k==='⌫')code=code.slice(0,-1);
   else if(k==='✓'){const v=code;code='';renderKp();m.className='msg';m.textContent='Проверяю…';
    link.code(v).then(r=>{
-    if(r.ok){p.open=r.i;m.className='msg ok';m.textContent='Улика '+(r.i+1)+' открыта!';burst();setTimeout(()=>{$('kp').hidden=true;st.tab='clues';render()},900)}
+    if(r.ok){p.open=r.i;m.className='msg ok';m.textContent='Улика '+(r.i+1)+' открыта!';burst();setTimeout(()=>{$('kp').hidden=true;if(!RL?.parts.some(x=>x.c===r.i))st.tab='clues';render()},900)}
     else{m.className='msg fa';m.textContent=r.error==='wait'?'Слишком много попыток. Подожди пять минут':r.error==='net'?'Нет связи. Попробуй ещё раз':'Неверный код, попробуй ещё';$('code').classList.remove('shake');void $('code').offsetWidth;$('code').classList.add('shake')}
     save()});return}
   else if(code.length<3)code+=k;
@@ -317,7 +362,7 @@ const c=$('fx'),g=c.getContext('2d');let P2=[],extra=[];
 function rs(){c.width=innerWidth*devicePixelRatio;c.height=innerHeight*devicePixelRatio}rs();addEventListener('resize',rs);
 for(let i=0;i<34;i++)P2.push({k:'star',x:Math.random(),y:Math.random()*.7,r:Math.random()*1.6+.8,t:Math.random()*6.3,s:Math.random()*.03+.01});
 for(let i=0;i<46;i++)P2.push({k:'mote',x:Math.random(),y:Math.random(),r:Math.random()*1.8+.6,v:Math.random()*.0009+.0003,w:Math.random()*6.3,t:Math.random()*6.3});
-function burst(){if(reduce)return;for(let i=0;i<40;i++){const a=Math.random()*6.3,s=Math.random()*.006+.002;extra.push({x:.5,y:.55,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,r:Math.random()*2+1})}}
+function burst(bx=.5,by=.55){if(reduce)return;for(let i=0;i<40;i++){const a=Math.random()*6.3,s=Math.random()*.006+.002;extra.push({x:bx,y:by,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,r:Math.random()*2+1})}}
 function star4(x,y,r,a,col){g.globalAlpha=a;const gr=g.createRadialGradient(x,y,0,x,y,r*5);gr.addColorStop(0,col);gr.addColorStop(1,'transparent');g.fillStyle=gr;g.beginPath();g.arc(x,y,r*5,0,6.3);g.fill();g.fillStyle='#fff8e0';g.beginPath();g.moveTo(x,y-r*4);g.lineTo(x+r*.6,y);g.lineTo(x,y+r*4);g.lineTo(x-r*.6,y);g.closePath();g.fill();g.beginPath();g.moveTo(x-r*4,y);g.lineTo(x,y+r*.6);g.lineTo(x+r*4,y);g.lineTo(x,y-r*.6);g.closePath();g.fill()}
 function frame(){
  const W=c.width,Hh=c.height,dp=devicePixelRatio,cs=getComputedStyle(document.documentElement),acc=cs.getPropertyValue('--acc').trim()||'#4fd0ff',acc2=cs.getPropertyValue('--acc2').trim()||acc;
@@ -341,11 +386,12 @@ function granted(){if(!HOST||!PL.hostHero)return;let id=null;try{id=sessionStora
 function clean(){
  if(st.g&&(typeof st.g!=='object'||!Number.isInteger(st.g.sc)||st.g.sc<0||st.g.sc>=SC.length||typeof st.g.done!=='object'))st.g=null;
  if(!ORDER.includes(st.hero))st.hero=null;if(!ORDER.includes(st.cand))st.cand=fresh().cand;if(!TABS.some(t=>t[0]===st.tab))st.tab='hero';
+ if(RL&&st.relic&&(!Array.isArray(st.relic.p)||typeof st.relic.m!=='boolean'))delete st.relic;
  for(const k of Object.keys(st.p||{})){const p=st.p[k];if(!ORDER.includes(k)||!p||typeof p!=='object'){delete st.p[k];continue}
   p.view=p.view==null?null:num(p.view,null,0,LOCS.length-1);p.stat=num(p.stat,1,0,2);p.last=p.last==null?null:num(p.last,null,1,6);p.open=p.open==null?null:num(p.open,null,0,CLUES.length-1);
   p.bon=Array.isArray(p.bon)?p.bon.filter(b=>['h','u','d'].includes(b)):[]}
 }
-const start=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.p)st=Object.assign(fresh(),s)}catch(e){}if(!st.p||typeof st.p!=='object')st.p={};clean();fromHash();setHash();render()};
+const start=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.p)st=Object.assign(fresh(),s)}catch(e){}if(!st.p||typeof st.p!=='object')st.p={};clean();fromHash();setHash();news();render()};
 if(innerWidth<980)document.querySelectorAll('.gside details').forEach((d,i)=>{if(i!==1)d.open=false});
 document.title=PL.title;$('gTitle').textContent=W.panel;$('gSub').textContent=PL.title;$('toGm').textContent=W.panel;$('hWho').textContent=W.advice;$('kpBy').textContent=W.gm+' называет три цифры';
 if(HOST){$('gResetNote').innerHTML=HOST.resetNote;}

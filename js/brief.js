@@ -45,7 +45,7 @@ const LVL = {k: 'lvl', t: 'c', l: ['Сложность', 'Difficulty', 'Скла
 /* цвет героя: русский, английский, украинский, цвет кружка, слова для промпта */
 export const COLORS = [['Синий', 'Blue', 'Синій', '#2f62d9', 'sapphire blue'], ['Зелёный', 'Green', 'Зелений', '#2f9a55', 'emerald green'], ['Розовый', 'Pink', 'Рожевий', '#ee79b0', 'rose pink'], ['Фиолетовый', 'Violet', 'Фіолетовий', '#7f4fd0', 'violet'], ['Оранжевый', 'Orange', 'Помаранчевий', '#f0862c', 'warm orange'], ['Красный', 'Red', 'Червоний', '#d23b3b', 'crimson red'], ['Бирюзовый', 'Turquoise', 'Бірюзовий', '#27b3b3', 'turquoise'], ['Жёлтый', 'Yellow', 'Жовтий', '#edc12f', 'golden yellow'], ['Белый', 'White', 'Білий', '#ffffff', 'snow white'], ['Чёрный', 'Black', 'Чорний', '#26262b', 'charcoal black']];
 const HERO = [
-  {k: 'name', t: 't', l: ['Имя героя', 'Hero name', 'Імʼя героя']},
+  {k: 'name', t: 't', idea: 1, l: ['Имя героя', 'Hero name', 'Імʼя героя']},
   {k: 'role', t: 't', l: ['Кем будет в игре', 'Role in the game', 'Ким буде у грі']},
   {k: 'color', t: 'c', l: ['Цвет героя', 'Hero colour', 'Колір героя'], h: ['Главный цвет костюма. Лучше, когда у каждого свой.', 'The main colour of the costume. Best when everyone has their own.', 'Головний колір костюма. Краще, коли в кожного свій.'], o: COLORS.map(c => c.slice(0, 3))},
   {k: 'power', t: 'a', l: ['Особая сила', 'Special power', 'Особлива сила']},
@@ -210,9 +210,10 @@ export function drawClient(box, b, {lang, list, changed, named}) {
     oninput: () => { if (e.value.trim()) b.client[q.k] = e.value; else delete b.client[q.k]; changed(); if (q.k === 'name') named(e.value) }}); return h('div', {class: q.list ? 'q full' : 'q'}, h('label', {for: id}, q.l[i]), e) }));
 }
 /* read: ответы показаны текстом, у каждого вопроса карандаш (read рисует его значок); pos.all открывает правку всего раздела.
+   idea(поле, участник, нужен ли возврат) у автора добавляет к имени героя кнопку «Предложить».
    pos: {step, cur}; changed вызываем после каждой правки, redraw перерисовывает шаг. extra(p) добавляет своё под участником */
 export function drawStep(box, b, pos, opt) {
-  const {lang, changed, extra, miss, noClient, read} = opt;
+  const {lang, changed, extra, miss, noClient, read, idea} = opt;
   const i = at(lang), t = tr(lang), redraw = () => drawStep(box, b, pos, opt);
   const chips = (names, on, click, label) => { const g = h('div', {class: 'picks', role: 'group', 'aria-labelledby': label}, names.map(([v, name]) => h('button', {type: 'button', class: 'pick', 'aria-pressed': String(on(v)), onclick: () => { click(v); [...g.children].forEach((x, j) => x.setAttribute('aria-pressed', String(on(names[j][0])))); changed() }}, name))); return g };
   const input = (o, q, id, bad) => {
@@ -241,7 +242,7 @@ export function drawStep(box, b, pos, opt) {
   const field = (o, q, bad) => block(q.l[i], () => said(o, q), [[o, q.k], ...q.own ? [[o, q.k + '_own']] : []], () => ask(o, q, bad)), pair = (...kids) => still ? kids : h('div', {class: 'two'}, kids);
   const ask = (o, q, bad) => {
     const id = 'b' + ++n, hint = q.h && h('p', {class: 'hint'}, q.h[i]);
-    if (!q.o) return h('div', {class: 'q'}, h('label', {for: id}, q.l[i]), hint, input(o, q, id, bad));
+    if (!q.o) return h('div', {class: 'q'}, h('label', {for: id}, q.l[i]), hint, q.idea && idea ? idea(input(o, q, id, bad), p, !still) : input(o, q, id, bad));
     const multi = q.t === 'm', on = v => multi ? !!o[q.k]?.includes(v) : o[q.k] === v;
     const own = q.own && h('input', {type: 'text', maxlength: 500, placeholder: q.own[i], 'aria-label': q.own[i], value: o[q.k + '_own'] ?? '', oninput: () => { if (own.value.trim()) { o[q.k + '_own'] = own.value; if (!multi && o[q.k]) { delete o[q.k]; [...row.children].forEach(x => x.setAttribute('aria-pressed', 'false')) } } else delete o[q.k + '_own']; changed() }});
     const row = chips(q.o.map(x => [x[0], x[i]]), on, v => {

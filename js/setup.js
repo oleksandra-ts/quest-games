@@ -1,7 +1,8 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
-import {connect} from './api.js?v=20261226-9';
-import {build, readReply, isRussian} from './prompts.js?v=20261226-9';
-import {COLORS, LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261226-9';
+import {connect} from './api.js?v=20261227-1';
+import {build, readReply, isRussian} from './prompts.js?v=20261227-1';
+import {heroName, gameTitle} from './names.js?v=20261227-1';
+import {COLORS, LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261227-1';
 const $ = id => document.getElementById(id);
 const ERR = {brief_changed: 'Клиент только что прислал ответы. Вернись к списку и открой игру ещё раз, чтобы их не затереть', bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
@@ -186,7 +187,7 @@ function thumb(name, src) {
 }
 function edit(g) {
   cur = g; pack = null; added = []; removed = [];
-  $('form').reset(); $('ttl').value = g?.title || ''; $('gid').value = g?.id || ''; brief = briefOf(g); pos = {step: 0, cur: 0}; $('wel').value = g?.welcome || ''; $('phs').replaceChildren();
+  $('form').reset(); ttlIdea.wipe(); $('ttl').value = g?.title || ''; $('gid').value = g?.id || ''; brief = briefOf(g); pos = {step: 0, cur: 0}; $('wel').value = g?.welcome || ''; $('phs').replaceChildren();
   delete $('gid').dataset.own; for (const m of ['mFile', 'mPh', 'mGo']) say(m, '');
   say('mReply', ''); say('mGate', ''); say('mTr', ''); say('mPlay', ''); say('mDel', ''); say('mStage', ''); calm(); made = null; own = again(structuredClone(g?.art || {})); pics = {}; src = null; $('artBox').hidden = true; loadArt(g);
   say('mLnk', ''); say('mAns', ''); form(); parts(); soil(false); if (!history.state?.game) history.pushState({game: 1}, ''); show('form'); $('formT').focus({preventScroll: true}); goTab('main');
@@ -217,7 +218,7 @@ function form() {
   $('langs').replaceChildren(...LANGS.map(([id, name]) => { const b = el('button', 'pick', {ru: 'Рус', en: 'Eng', uk: 'Укр'}[id], () => { brief.lang = id; touched(); form(); $('langs').querySelector('[aria-pressed=true]').focus() }); b.title = name; b.setAttribute('aria-label', name); b.setAttribute('aria-pressed', brief.lang === id); return b }));
   const i = LANGS.findIndex(l => l[0] === brief.lang);
   $('steps').replaceChildren(...UI.steps.map((s, n) => { const b = el('button', 'pick', s[i], () => { hold(); pos.step = n; pos.all = false; form(); $('steps').children[n].focus({preventScroll: true}) }); b.setAttribute('aria-pressed', pos.step === n); return b }));
-  drawStep($('brief'), brief, pos, {lang: brief.lang, changed: answered, noClient: true, read: () => icon('pen')});
+  drawStep($('brief'), brief, pos, {lang: brief.lang, changed: answered, noClient: true, read: () => icon('pen'), idea: (e, p, back) => suggest(e, () => heroName(brief, p), back, i)});
   hints();
   $('restBox').hidden = !brief.rest; $('rest').value = brief.rest; $('rest').readOnly = true; $('phP').hidden = !brief.del; $('blank').href = 'brief.html?l=' + brief.lang; linkBox();
 }
@@ -427,6 +428,14 @@ $('form').addEventListener('input', () => { soil(true); say('mGo', '') });
 
 const ABC = {а: 'a', б: 'b', в: 'v', г: 'g', ґ: 'g', д: 'd', е: 'e', ё: 'e', є: 'ye', ж: 'zh', з: 'z', и: 'i', і: 'i', ї: 'yi', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ы: 'y', э: 'e', ю: 'yu', я: 'ya', ъ: '', ь: ''};
 const slug = s => [...s.toLowerCase()].map(c => ABC[c] ?? c).join('').replace(/[^a-z0-9]+/g, '-').slice(0, 40).replace(/^-+|-+$/g, '');
+/* «Предложить» подставляет имя или название, «Вернуть» возвращает то, что было вписано руками */
+function suggest(e, make, back, l = 0) {
+  let was = null; const put = v => { e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})) };
+  const undo = el('button', 'btn sm', ['Вернуть', 'Put back', 'Повернути'][l], () => { put(was); was = null; undo.hidden = true; e.focus() }), go = el('button', 'btn sm', '', () => { if (back && was === null && e.value.trim()) { was = e.value; undo.hidden = false } put(make()) });
+  undo.type = go.type = 'button'; undo.hidden = true; go.append(icon('star'), ['Предложить', 'Suggest', 'Запропонувати'][l]); e.addEventListener('input', x => { if (x.isTrusted) { was = null; undo.hidden = true } });
+  const box = el('div', 'idea'); e.replaceWith(box); box.append(e, go, undo); box.wipe = () => { was = null; undo.hidden = true }; return box;
+}
+const ttlIdea = suggest($('ttl'), () => gameTitle(brief, $('ttl').value), true);
 $('ttl').addEventListener('input', () => { if (!cur && !$('gid').dataset.own) $('gid').value = slug($('ttl').value) });
 $('gid').addEventListener('input', () => { $('gid').dataset.own = 1 });
 $('ansCopy').addEventListener('click', () => copy($('ansCopy'), toText(brief)));

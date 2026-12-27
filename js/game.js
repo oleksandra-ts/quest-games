@@ -1,5 +1,5 @@
 /* Общий движок игр. Имён, сюжета, улик и картинок здесь нет: они приходят из базы после пароля. */
-import {sound} from './sound.js?v=20261227-1';
+import {sound} from './sound.js?v=20261227-2';
 const WORDS={gm:'Ведущий',panel:'Пульт ведущего',link:'Связь с ведущим',advice:'Советы ведущему',tok:'Снежинка',toks:'Снежинки',frozen:'Герой заморожен',thaw:'Попроси друга разморозить тебя'};
 export function startGame({pack,files,gameId,api,askHost,onLogout}){
 const S=(p,f='none',w=2)=>`<svg viewBox="0 0 24 24" fill="${f}" stroke="${f==='none'?'currentColor':'none'}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -314,7 +314,7 @@ document.addEventListener('click',e=>{
  if(d.pick&&PL.hostHero&&st.lead===true){
   if(!HOST){wish(d.pick);askHost();return}
   setOut(d.pick);st.lead=false;st.gm=true;setHash();render();scrollTo({top:0});return}
- if(d.pick){st.hero=d.pick;st.tab='hero';if(RL)st.relic=shown();setHash();render();scrollTo({top:0});return}
+ if(d.pick){st.hero=d.pick;st.tab='hero';if(RL)st.relic=shown();sound.play('magic');setHash();render();scrollTo({top:0});return}
  if(t.id==='change'){st.cand=st.hero;st.hero=null;setHash();render();return}
  if(d.tab){st.tab=d.tab;render();scrollTo({top:0});return}
  if(t.id==='openKp'){code='';$('msg').textContent='';renderKp();$('kp').hidden=false;return}

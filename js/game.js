@@ -70,7 +70,7 @@ const num=(x,d,lo,hi)=>Number.isInteger(x)&&x>=lo&&x<=hi?x:d;
 const link=api.link(pack.ver,{host:!!HOST,
  onState(d){const was=G.at,mine=G.seen,old=G;G=structuredClone(d.state);if(HOST&&!G.seen)G.seen=mine;if(!HOST){SRC.locs=d.locs;SRC.clues=d.clues;SRC.gifts=d.gifts}sync();if(G.at!==was&&!st.gm)burst();news(old);render()},
  onOnline(v){if(online!==v){online=v;netLabel()}},onLogout});
-function setLoc(at,reset){G.at=at;G.max=reset?at:Math.max(G.max,at);link.host({loc:{at:G.at,max:G.max}})}
+function setLoc(at,reset){gSel=null;G.at=at;G.max=reset?at:Math.max(G.max,at);link.host({loc:{at:G.at,max:G.max}})}
 function setHero(id,patch){Object.assign(G.h[id],patch);st.gm?link.host({h:{[id]:patch}}):link.player(id,patch)}
 function setClues(cl){G.cl=cl;link.host({cl})}
 /* Находка по частям (PL.relic): части открываются вместе с уликами, целой её делает ведущий.
@@ -183,6 +183,8 @@ function renderKp(){
 
 function netLabel(){const t=online===true?['on','● '+W.link]:online===false?['off','Нет связи — только это устройство']:['','Подключение…'];for(const id of ['net','net2']){const el=$(id);el.className='net '+t[0];el.textContent=t[1];el.title=t[1]}}
 function render(){
+ /* команда перешла: карта у игрока показывает новое место, даже если он рассматривал другое */
+ if(st.at!==G.at){st.at=G.at;for(const p of Object.values(st.p)){p.view=null;p.full=false}}
  netLabel();document.body.classList.toggle('frozen',!st.gm&&G.h[st.hero||st.cand].fl===0);
  if(!st.gm&&out&&st.hero===out){st.cand=out;st.hero=null;setHash()}
  $('gmv').hidden=!st.gm;

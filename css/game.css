@@ -631,3 +631,12 @@ body.frozen[data-view=hero] #bg img,body.frozen[data-view=pick] #bg img{filter:s
 .mapi .pin.up:not(.spot) .pl{top:auto;bottom:calc(100% + 2px)}
 .pin:not(.spot) .pl i{display:none}.pin:not(.spot) .pl br{display:inline}
 }
+/* туман на карте */
+.fog{position:absolute;z-index:1;aspect-ratio:4/3;transform:translate(-50%,-50%);pointer-events:none}
+.fog i{position:absolute;inset:0;background:url(../img/fog-1.webp) center/100% 100% no-repeat;animation:fogdrift 16s ease-in-out infinite alternate}
+.fog i+i{inset:12% -6% -4% 8%;transform:scaleX(-1);opacity:.7;animation:fogback 21s ease-in-out infinite alternate}
+.fog.off{animation:fogoff 3.5s ease-in forwards}
+@keyframes fogdrift{from{transform:translateX(-2%)}to{transform:translateX(3%)}}
+@keyframes fogback{from{transform:scaleX(-1) translateX(-3%)}to{transform:scaleX(-1) translateX(3%)}}
+@keyframes fogoff{to{opacity:0;transform:translate(-50%,-62%) scale(1.35)}}
+@media(prefers-reduced-motion:reduce){.fog i,.fog i+i{animation:none}.fog.off{display:none}}

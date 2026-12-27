@@ -3,6 +3,9 @@ const KEY = 'quest-sound';
 let on = true, ctx = null, room = null;
 try { on = localStorage.getItem(KEY) !== 'off' } catch {}
 
+/* iPhone по умолчанию глушит звук страниц в беззвучном режиме. Просим играть его как музыку: выключить можно кнопкой в игре */
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch {}
+
 /* эхо большого зала */
 function hall(c) {
   const n = Math.floor(c.sampleRate * 2.4), b = c.createBuffer(2, n, c.sampleRate);
@@ -62,12 +65,15 @@ export const sound = {
   get on() { return on },
   toggle() { on = !on; try { localStorage.setItem(KEY, on ? 'on' : 'off') } catch {} if (on) this.play('magic') },
   /* вызывать по касанию */
-  wake() { try { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume() } catch {} },
+  wake() { try { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume().catch(() => {}) } catch {} },
   play(kind, wait = 0) {
     if (!on || !ctx) return;
+    const asked = Date.now();
     const go = () => { room ??= mixer(ctx); make[kind](ctx, room, ctx.currentTime + .03 + wait) };
     /* не будим страницу ради старого звука: если телефон ещё не разрешил, молчим */
-    if (ctx.state === 'running') go(); else ctx.resume().then(() => ctx.state === 'running' && go()).catch(() => {});
+    if (ctx.state === 'running') go(); else ctx.resume().then(() => ctx.state === 'running' && Date.now() - asked < 1500 && go()).catch(() => {});
   }
 };
+/* после блокировки экрана телефон ставит звук на паузу */
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}) });
 for (const e of ['click', 'touchend', 'keydown']) addEventListener(e, () => sound.wake(), {capture: true, passive: true});

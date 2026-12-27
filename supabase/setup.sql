@@ -168,13 +168,14 @@ begin
   return n::int;
 end $$;
 
--- Состояние игры. Игрок получает только открытые места, найденные улики и подаренную вещь.
+-- Состояние игры. У закрытых мест игрок видит только название (или lk, если настоящее название выдаёт тайну),
+-- целиком получает только открытые места, найденные улики и подаренную вещь.
 create or replace function quest.view(g quest.games, p_role text) returns jsonb
 language sql stable set search_path = '' as $$
   select jsonb_build_object('ver', g.ver, 'state', g.state) ||
     case when p_role = 'host' then '{}'::jsonb else jsonb_build_object(
       'locs', (select coalesce(jsonb_agg(case when i - 1 <= (g.state->>'max')::int then l
-                 else jsonb_build_object('x', l->'x', 'y', l->'y', 'ch', l->'ch') end order by i), '[]'::jsonb)
+                 else jsonb_build_object('x', l->'x', 'y', l->'y', 'ch', l->'ch', 'nm', coalesce(l->'lk', l->'nm')) end order by i), '[]'::jsonb)
                  from jsonb_array_elements(g.host->'locs') with ordinality t(l, i)),
       'clues', (select coalesce(jsonb_agg(case when g.state->'cl' @> to_jsonb((i - 1)::int)
                  then jsonb_build_object('t', c->'t', 'x', c->'x') else 'null'::jsonb end order by i), '[]'::jsonb)

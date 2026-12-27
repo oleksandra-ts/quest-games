@@ -15,7 +15,7 @@ await pool.query("delete from quest.forms; delete from quest.games; delete from 
 const {rows: [{k: p_key}]} = await pool.query('select quest.first_author_key() k');
 const pack = s => ({
   p_player: {title: 'Игра ' + s, map: 'map', heroes: [{id: 'x', name: 'Икс', rr: 3}, {id: 'y', name: 'Игрек'}]},
-  p_host: {locs: ['ОДИН', 'ДВА', 'ТРИ'].map((n, i) => ({x: i, y: i, ch: 'Глава', nm: s + '-МЕСТО-' + n, d: 'СЕКРЕТ'})),
+  p_host: {locs: ['ОДИН', 'ДВА', 'ТРИ'].map((n, i) => ({x: i, y: i, ch: 'Глава', nm: s + '-МЕСТО-' + n, d: s + '-ОПИСАНИЕ-' + n, ...(i === 2 && {lk: 'ТУМАН'}), spots: [{nm: s + '-ВНУТРИ-' + n}]})),
     clues: [['111', 'А'], ['222', 'Б']].map(([code, t]) => ({code, t: s + '-УЛИКА-' + t, x: 'СЕКРЕТ', when: 'СЕКРЕТ'})),
     gifts: {g1: ['', s + '-ПОДАРОК-1'], g2: ['', s + '-ПОДАРОК-2']}, scenes: [{nm: s + '-РАЗГАДКА'}]}});
 const save = (p_game, p_player_pw, p_host_pw, p = pack(p_game.toUpperCase())) => ok('quest_author_save', {p_key, p_game, p_player_pw, p_host_pw, ...p});
@@ -39,8 +39,8 @@ await test('таблицы и внутренние функции закрыты
 await test('игрок не получает разгадку, коды, закрытые места, улики и чужие подарки', async () => {
   const d = await ok('quest_load', {p_token: P1}), s = JSON.stringify(d);
   assert.equal(d.role, 'player'); assert.ok(!('host' in d));
-  for (const w of ['РАЗГАДКА', 'УЛИКА', 'ПОДАРОК', 'МЕСТО-ДВА', 'МЕСТО-ТРИ', '111', '222', 'when']) assert.ok(!s.includes(w), w);
-  assert.ok(s.includes('МЕСТО-ОДИН')); assert.ok(!JSON.stringify(await ok('quest_state', {p_token: P1, p_ver: 0})).includes('МЕСТО-ДВА')) });
+  for (const w of ['РАЗГАДКА', 'УЛИКА', 'ПОДАРОК', 'ОПИСАНИЕ-ДВА', 'ВНУТРИ-ДВА', 'МЕСТО-ТРИ', '111', '222', 'when']) assert.ok(!s.includes(w), w);
+  for (const w of ['ОПИСАНИЕ-ОДИН', 'МЕСТО-ДВА', 'ТУМАН']) assert.ok(s.includes(w), w); assert.ok(!JSON.stringify(await ok('quest_state', {p_token: P1, p_ver: 0})).includes('ОПИСАНИЕ-ДВА')) });
 await test('игрок не может управлять игрой', async () => {
   await no('quest_host_set', {p_token: P1, p_patch: {loc: {at: 2, max: 2}}}, /host_only/);
   const d = await ok('quest_player_set', {p_token: P1, p_hero: 'x', p_patch: {rr: 9, fl: 5, gift: 'g1', used: true, evil: 1}});
@@ -52,7 +52,7 @@ await test('ведущий открывает места, улики и пода
   await ok('quest_host_set', {p_token: H1, p_patch: {loc: {at: 1, max: 1}, cl: [1, 1, 99, 'x'], h: {x: {gift: 'g2', fl: 77}, zzz: {fl: 1}}}});
   const d = await ok('quest_load', {p_token: P1}), s = JSON.stringify(d);
   assert.deepEqual(d.state.cl, [1]); assert.equal(d.state.h.x.fl, 3); assert.ok(!('zzz' in d.state.h));
-  for (const w of ['МЕСТО-ДВА', 'УЛИКА-Б', 'ПОДАРОК-2']) assert.ok(s.includes(w), w);
+  for (const w of ['ОПИСАНИЕ-ДВА', 'ВНУТРИ-ДВА', 'УЛИКА-Б', 'ПОДАРОК-2']) assert.ok(s.includes(w), w);
   for (const w of ['МЕСТО-ТРИ', 'УЛИКА-А', 'ПОДАРОК-1', '222']) assert.ok(!s.includes(w), w) });
 await test('ведущий отмечает места, лишнее отбрасывается, игрок отметить не может', async () => {
   await ok('quest_host_set', {p_token: H1, p_patch: {seen: ['1-0', '1-0', '1-3', '<b>', 5, {a: 1}, '1-2-3']}});

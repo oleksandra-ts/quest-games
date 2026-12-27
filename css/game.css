@@ -189,7 +189,7 @@ body:not([data-view=pick]):not([data-view=hero]) #bg img{filter:blur(6px) bright
 .pin.here .pl{border-color:var(--acc);color:#fff}
 .pin.sel:not(.here) .pc{border-color:var(--gold);box-shadow:0 0 18px var(--gold)}
 .pin.sel .pl{border-color:var(--gold)}
-@media(max-width:560px){.pin:not(.sel):not(.here) .pl{display:none}}
+
 .locp{padding:16px 18px;margin-top:6px}
 .locp h3{font-size:26px;color:#fff;text-shadow:0 0 14px var(--cy)}
 .locp p{margin:6px 0 12px;color:#d4e0fa}
@@ -617,3 +617,17 @@ body.frozen[data-view=hero] #bg img,body.frozen[data-view=pick] #bg img{filter:s
 .spl .seen .pc{border-color:#8fe3b088;color:#8fe3b0}
 .who-at .chip,.place .chip{min-height:44px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:800}
 @media(prefers-reduced-motion:reduce){.mapi.move img,.mapi.move .spot{animation:none}}
+/* названия мест на общей карте: значок стоит на точке, подпись под ним или над ним (up), у края не обрезается */
+.mapi .pin:not(.spot) .pl{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%)}
+.mapi .pin.up .pl{top:auto;bottom:calc(100% + 4px)}
+.mapi .pin.le:not(.spot) .pl{left:-14px;transform:none}
+.mapi .pin.ri:not(.spot) .pl{left:auto;right:-14px;transform:none}
+.pin.lk .pl{color:#a9bbd6;border-color:#ffffff26}
+.pin .pl i{font-style:normal}.pin .pl br{display:none}
+/* на телефоне видны все названия: мельче и в две строки */
+@media(max-width:560px){
+.mapi .pin:not(.spot) .pc{width:27px;height:27px}
+.mapi .pin:not(.spot) .pl{font-size:9.5px;line-height:1.05;padding:1px 4px;border-radius:7px;text-align:center;top:calc(100% + 2px);left:50%;right:auto;transform:translateX(-50%)}
+.mapi .pin.up:not(.spot) .pl{top:auto;bottom:calc(100% + 2px)}
+.pin:not(.spot) .pl i{display:none}.pin:not(.spot) .pl br{display:inline}
+}

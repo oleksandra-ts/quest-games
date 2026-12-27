@@ -44,6 +44,10 @@ function sync(){out=PL.hostHero?ORDER.find(id=>G.h[id].rr===HOSTING)||null:null;
 const team=()=>ORDER.filter(id=>id!==out);
 /* Места внутри главы (locs[i].spots: nm, sh коротко, ic, x, y в процентах карты). G.seen: где уже были, «глава-место» */
 const spots=l=>LOCS[l]?.spots||[];
+// подпись точки: у края карты прижата внутрь, над значком, если сразу под ним другая точка
+const side=l=>(l.x<27?' le':l.x>73?' ri':'')+(LOCS.some(o=>o.y>l.y&&o.y-l.y<18&&Math.abs(o.x-l.x)<16)?' up':'');
+// длинное название на телефоне переносится на пробеле ближе к середине
+const two=s=>{const m=s.length/2,k=[...s.matchAll(/ /g)].map(x=>x.index).sort((a,b)=>Math.abs(a-m)-Math.abs(b-m))[0];return k&&s.length>9?s.slice(0,k)+' <br>'+s.slice(k+1):s};
 const seen=(l,j)=>(G.seen||[]).includes(l+'-'+j);
 const seenN=l=>spots(l).filter((_,j)=>seen(l,j)).length;
 function setSeen(l,j,on){if(!spots(l)[j]||seen(l,j)===on)return;const k=l+'-'+j;G.seen=on?[...G.seen||[],k]:G.seen.filter(x=>x!==k);link.host({seen:G.seen})}
@@ -101,11 +105,11 @@ let mapKey=null;
 function renderMap(){
  const lp=P(),p=G;const v=lp.view??p.at;const L=LOCS[v];const locked=v>p.max;
  const near=!locked&&spots(v).length>0,zoom=near&&!lp.full,z=zoom?area(v):null;
- const pins=zoom?spots(v).map((s,j)=>{const ok=seen(v,j);return `<span class="pin spot${ok?' seen':''}" style="left:${(s.x-z.x)/z.w*100}%;top:${(s.y-z.y)/z.w*100}%"><span class="pc">${ic(s.ic)}</span><span class="pl">${s.sh||s.nm}</span></span>`}).join(''):LOCS.map((l,i)=>{const lk=i>p.max,here=i===p.at,sel=i===v;return `<button class="pin${lk?' lk':''}${here?' here':''}${sel?' sel':''}" style="left:${l.x}%;top:${l.y}%" data-view="${i}" aria-label="${lk?'Закрыто':l.nm}"><span class="pc">${lk?ic('lock'):ic(l.ic)}</span>${lk?'':`<span class="pl">${here?'Вы здесь · ':''}${l.nm}</span>`}</button>`}).join('');
+ const pins=zoom?spots(v).map((s,j)=>{const ok=seen(v,j);return `<span class="pin spot${ok?' seen':''}" style="left:${(s.x-z.x)/z.w*100}%;top:${(s.y-z.y)/z.w*100}%"><span class="pc">${ic(s.ic)}</span><span class="pl">${s.sh||s.nm}</span></span>`}).join(''):LOCS.map((l,i)=>{const lk=i>p.max,here=i===p.at,sel=i===v;return `<button class="pin${side(l)}${lk?' lk':''}${here?' here':''}${sel?' sel':''}" style="left:${l.x}%;top:${l.y}%" data-view="${i}" aria-label="${(l.nm||'')+(lk?' Закрыто':'')}"><span class="pc">${lk?ic('lock'):ic(l.ic)}</span>${l.nm?`<span class="pl">${here?'<i>Вы здесь · </i>':''}${two(l.nm)}</span>`:''}</button>`}).join('');
  const key=zoom?v:-1,move=mapKey!==null&&mapKey!==key;mapKey=key;
  $('map').innerHTML=`<div class="mapc glass"><div class="mapi${zoom?' near':''}${move?' move':''}"><img src="${MAP}" alt="Карта"${z?` style="transform:scale(${100/z.w}) translate(${-z.x}%,${-z.y}%)"`:''}>${pins}</div>${near?`<button class="mapz" data-full>${zoom?'Вся карта':'Места рядом'}</button>`:''}</div>
- <div class="chap">${LOCS.map((l,i)=>`<button class="${i===v?'cur':''}${i>p.max?' lk':''}" data-view="${i}"><b><span>${l.ch}</span>${i>p.max?IC.lock.replace('<svg','<svg width="14" height="14"'):''}</b><small>${i>p.max?'Ещё не открыто':l.nm}</small></button>`).join('')}</div>
- <div class="locp glass"><h3>${locked?'???':L.nm}</h3><p>${locked?'Это место ещё не открыто. '+W.gm+' скажет, когда вы туда доберётесь.':L.d}</p>${near?`<div class="spl"><h4>Куда можно пойти<small>были в ${seenN(v)} из ${spots(v).length}</small></h4><ul>${spots(v).map((s,j)=>{const ok=seen(v,j);return `<li class="${ok?'seen':''}"><span class="pc">${ic(s.ic)}</span><b>${s.nm}</b><small>${ok?'✓ Уже были':'Ещё не были'}</small></li>`}).join('')}</ul></div>`:''}${v===p.at?'':'<p class="hint" style="margin:0">Когда команда придёт сюда, место отметит '+W.gm.toLowerCase()+'.</p>'}</div>`;
+ <div class="chap">${LOCS.map((l,i)=>`<button class="${i===v?'cur':''}${i>p.max?' lk':''}" data-view="${i}"><b><span>${l.ch}</span>${i>p.max?IC.lock.replace('<svg','<svg width="14" height="14"'):''}</b><small>${l.nm||'Ещё не открыто'}</small></button>`).join('')}</div>
+ <div class="locp glass"><h3>${L.nm||'???'}</h3><p>${locked?'Вы сюда ещё не дошли. '+W.gm+' откроет это место, когда придёт время.':L.d}</p>${near?`<div class="spl"><h4>Куда можно пойти<small>были в ${seenN(v)} из ${spots(v).length}</small></h4><ul>${spots(v).map((s,j)=>{const ok=seen(v,j);return `<li class="${ok?'seen':''}"><span class="pc">${ic(s.ic)}</span><b>${s.nm}</b><small>${ok?'✓ Уже были':'Ещё не были'}</small></li>`}).join('')}</ul></div>`:''}${locked||v===p.at?'':'<p class="hint" style="margin:0">Когда команда придёт сюда, место отметит '+W.gm.toLowerCase()+'.</p>'}</div>`;
 }
 function renderRoll(){
  const h=H[st.hero],p=P(),sh=H_();
@@ -218,7 +222,7 @@ function renderGm(){
   <div style="margin-top:12px">${fightBox(fo.k)}</div><p class="hint">${fo.note}</p>`;
  $('gClues').innerHTML=CLUES.map((c,i)=>{const gt=G.cl.includes(i);return `<div class="gcl${gt?' got':''}"><span class="no">${i+1}</span><div><b>${c.t}</b><br><small>Код: ${c.code}</small></div><button class="chip${gt?' on':''}" data-gclue="${i}">${gt?'Открыта':'Открыть'}</button></div>`}).join('');
  const v=gSel??G.at;
- const pins=LOCS.map((l,i)=>`<button class="pin${i===G.at?' here':''}${i===v?' sel':''}" style="left:${l.x}%;top:${l.y}%" data-gsel="${i}" aria-label="${l.nm}"><span class="pc">${ic(l.ic)}</span>${i===v||i===G.at?`<span class="pl">${l.nm}</span>`:''}</button>`).join('');
+ const pins=LOCS.map((l,i)=>`<button class="pin${side(l)}${i===G.at?' here':''}${i===v?' sel':''}" style="left:${l.x}%;top:${l.y}%" data-gsel="${i}" aria-label="${l.nm}"><span class="pc">${ic(l.ic)}</span>${i===v||i===G.at?`<span class="pl">${two(l.nm)}</span>`:''}</button>`).join('');
  $('gMap').innerHTML=`<div class="gmap"><img src="${MAP}" alt="Карта">${pins}</div>${v!==G.at?`<div class="grow"><button class="btn" data-gmove="sel">Перенести команду: ${LOCS[v].nm}</button></div>`:''}`;
 }
 function setHash(){const h=st.gm?'gm':st.hero?H[st.hero].key:'';if(location.hash.slice(1)!==h)history.replaceState(null,'',h?'#'+h:location.pathname+location.search)}

@@ -1,8 +1,8 @@
 /* Общий движок игр. Имён, сюжета, улик и картинок здесь нет: они приходят из базы после пароля. */
-import {sound} from './sound.js?v=20261228-6';
-import {motion} from './motion.js?v=20261228-6';
+import {sound} from './sound.js?v=20261228-7';
+import {motion} from './motion.js?v=20261228-7';
 import {rename,fill} from './hero-names.js?v=20261228-1';
-import {battle,strip} from './battle.js?v=20261228-6';
+import {battle,strip} from './battle.js?v=20261228-7';
 const WORDS={gm:'Ведущий',panel:'Пульт ведущего',link:'Связь с ведущим',advice:'Советы ведущему',tok:'Снежинка',toks:'Снежинки',frozen:'Герой заморожен',thaw:'Попроси друга разморозить тебя'};
 export function startGame({pack,files,gameId,api,askHost,onLogout}){
 const S=(p,f='none',w=2)=>`<svg viewBox="0 0 24 24" fill="${f}" stroke="${f==='none'?'currentColor':'none'}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -111,7 +111,7 @@ function renderBattle(){
  if(!f){bHtml='';box.innerHTML=$('bStrip').innerHTML='';return}
  if(!on){$('bStrip').innerHTML=strip({fight:x,foe:f,img,icons:IC});return}
  const h=H[st.hero],p=P(),sh=H_(),html=battle({fight:x,foe:f,img,icons:IC,words:W,stats:STATS.map((name,i)=>({name,icon:ic(SIC[i])})),
-  team:team().map(id=>({name:H[id].name,acc:H[id].acc,art:art(id),fl:G.h[id].fl,me:id===st.hero})),
+  team:team().filter(id=>id!==st.hero).map(id=>({name:H[id].name,acc:H[id].acc,art:art(id),fl:G.h[id].fl})),
   me:{name:h.name,acc:h.acc,acc2:h.acc2,art:art(st.hero),s:h.s,fl:sh.fl,frozen:froz(st.hero),stat:p.stat,bon:p.bon,bonuses:BON(h),last:p.last,out:p.last?outcome(p,h):null,rr:h.rr?sh.rr:0,skills:skills(),flakes:courage(),power:power()}});
  if(html!==bHtml){const at=document.activeElement,key=at&&box.contains(at)?Object.entries(at.dataset)[0]:null,pan=box.scrollTop;
   bHtml=box.innerHTML=html;bHtml=html;box.scrollTop=pan;placeTip();
@@ -376,7 +376,7 @@ document.addEventListener('click',e=>{
  const p=st.hero&&P();if(!p)return;
  if(d.bmin!==undefined){st.bmin=true;render();$('bStrip').firstChild?.focus({preventScroll:true});return}
  if(d.bopen!==undefined){st.bmin=false;render();return}
- if(d.bthrow!==undefined){bThrow();return}
+ if(d.bthrow!==undefined){skTip=null;bThrow();return}
  if(d.used!==undefined){setHero(st.hero,{used:!H_().used});render();return}
  if(d.sk!==undefined){skTip=skTip===+d.sk?null:+d.sk;render();return}
  if(d.full!==undefined){p.full=!p.full;render();return}

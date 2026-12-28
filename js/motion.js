@@ -1,6 +1,6 @@
 /* Движение и звук в игре. render() запоминает, как всё было, рисует заново и оживляет только то, что изменилось.
    Содержания игры здесь нет. Всё, что нужно от игры, приходит в g: g.st, g.G, g.LOCS, g.CLUES, g.skTip всегда свежие. */
-import {sound} from './sound.js?v=20261228-6';
+import {sound} from './sound.js?v=20261228-7';
 export function motion(g){
 const {$,ic,P,TABS,ORDER,reduce,renderBase,burst,fly,ownPage}=g;
 const OUT='cubic-bezier(.23,1,.32,1)',IO='cubic-bezier(.77,0,.175,1)';

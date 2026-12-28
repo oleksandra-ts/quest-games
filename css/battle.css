@@ -1,4 +1,4 @@
-/* Экран битвы повторяет страницу героя: умения слева, отвага справа, характеристики внизу, противник на месте героя.
+/* Экран битвы: вверху противник, в панели внизу всё своё, в цвете своего героя.
    --foe — свет противника: багровый, а у того, кого победить нельзя, ледяной. --acc остаётся цветом своего героя */
 #battle{--foe:#ff5d73;position:fixed;inset:0;z-index:22;overflow:hidden auto;overscroll-behavior:contain;background:#090512;animation:fin .45s ease-out}
 #battle:has(.calm){--foe:#4fd0ff;background:#050a18}
@@ -38,10 +38,18 @@ body.fighting{overflow:hidden}body.fighting #fx{z-index:23;pointer-events:none;o
 .fpips svg{width:21px;height:21px}
 .fpips .on{border-color:#ffd36e;color:#ffd36e;background:#4a350f;box-shadow:inset 0 0 12px #ffd36e66,0 0 16px #ffd36e55}
 .fpips .pop{animation:fpop .7s cubic-bezier(.2,1.6,.4,1)}
-/* умения и отвага: те же плитки, что на странице героя */
-#battle .ovl{top:calc(68px + env(safe-area-inset-top));z-index:4;gap:9px;width:auto}#battle .ovl.L{left:12px}#battle .ovl.R{right:12px}
-#battle .ovl .lbl{color:#fff;text-shadow:0 1px 4px #000,0 0 8px #000}
-#battle .ovl .flk{background:#0a1430e6}#battle .ski{gap:3px}
+/* свой герой: портрет, имя, отвага и умения теми же плитками, что на его странице */
+.bpic{display:none}
+.bnm{display:flex;align-items:center;gap:10px}.bnm h3{margin:0;flex:1;font:700 23px/1.05 Philosopher,serif;color:#fff;text-shadow:0 0 14px var(--acc)}
+.bnm .ava{flex:none;width:44px;height:44px;border-radius:50%;overflow:hidden;border:2px solid var(--acc);box-shadow:0 0 14px -2px var(--acc)}
+.bnm .ava img,.bpic img{width:100%;height:100%;object-fit:cover;object-position:50% 22%}
+#battle .ovl{position:static;inset:auto;width:auto;flex-direction:row;gap:6px}#battle .ovl .lbl{display:none}
+#battle .ovl.R .flk{width:38px;height:38px;border-radius:12px}#battle .ovl.R .flk svg{width:22px;height:22px}
+#battle .ovl.L{align-items:flex-start}
+#battle .ski{flex:1 1 0;min-width:0;min-height:44px;gap:2px}#battle .ski .skt{width:42px;height:42px;border-radius:13px}#battle .ski .skt svg{width:24px;height:24px}
+#battle .ski small{font-size:11.5px;line-height:1.1;white-space:nowrap}
+/* подсказка встаёт над панелью и не закрывает характеристики */
+#battle .tipc{inset:auto 0 calc(100% + 8px)!important;width:min(460px,100%);margin:0 auto;transform:none;z-index:3;background:#0b1636}
 /* панель героя и бросок */
 .bpan{position:relative;z-index:5;width:100%;margin:0 auto}
 .bme,.bdo{display:grid;gap:8px;min-width:0}
@@ -66,30 +74,32 @@ body.fighting{overflow:hidden}body.fighting #fx{z-index:23;pointer-events:none;o
 @media(max-width:375px){.bpan .sb span{font-size:9.2px;letter-spacing:0}.bpan .sb{padding:6px 7px}.bpan .sb b{font-size:17px}.fmin{padding:0 11px}.fbo button{font-size:12px}.fro{gap:9px}.fro .die{width:52px;height:52px}.fgo .btn{padding:0 12px;font-size:16px}}
 @media(max-aspect-ratio:1/1) and (min-height:760px){.bpan .pw small{-webkit-line-clamp:2}}
 /* низкий телефон: ещё компактнее, прокрутка только если совсем не помещается */
-@media(max-aspect-ratio:1/1) and (max-height:700px){.bart{min-height:300px}#battle .ovl{top:60px;gap:6px}#battle .ovl .lbl{display:none}.fname{padding-bottom:34px}.fpips i{width:30px;height:30px;border-radius:10px}.fpips svg{width:17px;height:17px}}
+@media(max-aspect-ratio:1/1) and (max-height:700px){.bart{min-height:270px}#battle .ski .skt{width:36px;height:36px}#battle .ski small{font-size:10.5px}.bnm .ava{width:36px;height:36px}#battle .ovl.R .flk{width:32px;height:32px}.bnm h3{font-size:20px}.bme,.bdo{gap:6px}.fro{min-height:60px}.fro .die{width:50px;height:50px}.fgo .btn{min-height:46px}.fname{padding-bottom:34px}.fpips i{width:30px;height:30px;border-radius:10px}.fpips svg{width:17px;height:17px}}
 /* планшет вертикально */
-@media(max-aspect-ratio:1/1) and (min-width:600px){.fcard::after{border-width:84px;border-image-width:84px}.bpan{width:min(680px,100%);margin-bottom:20px}#battle .ovl{top:96px}#battle .ovl.L{left:34px}#battle .ovl.R{right:34px}.fcard>img{object-position:50% 8%}}
+@media(max-aspect-ratio:1/1) and (min-width:600px){.fcard::after{border-width:84px;border-image-width:84px}.bpan{width:min(680px,100%);margin-bottom:20px}.fcard>img{object-position:50% 8%}}
 /* компьютер: противник в раме по центру, колонки по бокам, как у героя */
 @media(min-aspect-ratio:1001/1000){
  .bwrap{height:100%;min-height:560px;padding:0 24px 22px}
- .bart{align-self:center;min-height:0;flex:1 1 0;width:min(620px,calc(100vw - 460px));margin:-44px 0 14px}
+ .bart{align-self:center;min-height:0;flex:1 1 0;width:min(620px,calc(100vw - 380px));margin:-44px 0 14px}
  .fcard{border-radius:12px;-webkit-mask-image:none;mask-image:none;box-shadow:0 0 70px color-mix(in srgb,var(--foe) 35%,transparent)}
  .fcard::after{inset:-4px;border-width:70px;border-image-width:70px}
  .fname{padding-bottom:54px}
- #battle .ovl{top:50px;width:96px;gap:12px}#battle .ovl.L{left:-122px}#battle .ovl.R{right:-122px}
  .fteam{flex-direction:column}.fteam>div{padding-right:14px;gap:8px}.fteam b{display:block}.fteam .n{margin-left:auto}.btop{height:54px;align-items:flex-start}
- .bpan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 28px!important;width:min(1080px,100%);padding:16px 20px!important;align-items:center}
+ .bpan{display:grid;grid-template-columns:168px minmax(0,1fr) minmax(0,1fr);gap:14px 26px!important;width:min(1200px,100%);padding:14px 20px 14px 14px!important;align-items:center}
+ .bpic{display:block;align-self:stretch;position:relative;margin-top:-52px;border-radius:18px;overflow:hidden;border:2px solid color-mix(in srgb,var(--acc) 75%,#fff);box-shadow:0 0 26px -4px var(--acc),0 10px 26px #000a}
+ .bpic img{position:absolute;inset:0;transform:scale(1.35);transform-origin:50% 22%}.bnm .ava{display:none}.bnm h3{font-size:27px}
+ .bme,.bdo{gap:10px}
  .bpan .pw small{-webkit-line-clamp:2}.bpan .sb span{font-size:11.5px}
  .won .bart{margin-bottom:24px;flex-basis:80vh}
 }
 @media(min-aspect-ratio:1001/1000) and (max-width:1339px){.fteam b{display:none}.fteam>div{padding-right:9px;gap:5px}}
-@media(min-aspect-ratio:1001/1000) and (max-width:1000px){.bpan{gap:12px 16px!important}.bpan .sb{grid-template-columns:minmax(0,1fr);padding-left:9px}.bpan .gem{display:none}}
+@media(min-aspect-ratio:1001/1000) and (max-width:1200px){.bpan{grid-template-columns:140px minmax(0,1fr) minmax(0,1fr);gap:12px 18px!important}.bpan .sb{grid-template-columns:minmax(0,1fr);padding-left:9px}.bpan .gem{display:none}}
 /* телефон боком: противник слева, панель справа */
 @media(min-aspect-ratio:1001/1000) and (max-height:540px){
  .bwrap{display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);gap:0 14px;align-items:center;height:auto;min-height:100%;padding:0 14px 0 0}
- .fteam{flex-direction:row}.fteam b{display:none}.btop{grid-area:1/2;align-self:start}.bart{grid-area:1/1/3/2;width:100%;height:100dvh;margin:0;align-self:start;position:sticky;top:0}.bpan{grid-area:2/2;grid-template-columns:minmax(0,1fr);padding:10px 12px!important;gap:8px!important;margin:8px 0}
+ .fteam{flex-direction:row}.fteam b{display:none}.btop{grid-area:1/2;align-self:start}.bart{grid-area:1/1/3/2;width:100%;height:100dvh;margin:0;align-self:start;position:sticky;top:0}.bpan{grid-area:2/2;grid-template-columns:minmax(0,1fr);padding:10px 12px!important;gap:6px!important;margin:4px 0}
  .fcard{border-radius:0}.fcard::after{border-width:44px;border-image-width:44px}.fname{padding-bottom:26px}.fname h2{font-size:25px}.fpips i{width:30px;height:30px}
- #battle .ovl{top:20px;width:auto;gap:6px}#battle .ovl .lbl{display:none}#battle .ovl.L{left:14px}#battle .ovl.R{right:14px}#battle .ski .skt,#battle .ovl.R .flk{width:46px;height:46px}
+ .bpic{display:none}.bnm .ava{display:block;width:36px;height:36px}.bnm h3{font-size:20px}.bme,.bdo{gap:6px}#battle .ovl.R .flk,#battle .ski .skt{width:34px;height:34px}#battle .ski{min-height:34px;display:flex;align-items:center;justify-content:center;gap:5px}#battle .ski small{font-size:10.5px;white-space:normal;text-align:left}.bpan .pw small{-webkit-line-clamp:1!important}.fbo button{min-height:40px}.fro{min-height:52px}.fro .die{width:48px;height:48px}.fgo .btn{min-height:44px}
  .won.bwrap{display:block;padding:0}.won .bart{width:100%}.won .btop{position:absolute;right:14px;left:14px}
 }
 @keyframes fin{from{opacity:0;transform:scale(1.06)}}

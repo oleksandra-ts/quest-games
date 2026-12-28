@@ -40,7 +40,7 @@ function flakeMoves(a,b){
 const jag=(x,y,u)=>{const k=Array.from({length:26},(_,i)=>i%2?.62+Math.random()*.2:.9+Math.random()*.25);return n=>`polygon(${k.map((f,i)=>{const a=i/26*6.2832;return `calc(${x} + ${(Math.cos(a)*n*f).toFixed(1)}${u}) calc(${y} + ${(Math.sin(a)*n*f).toFixed(1)}${u})`}).join(',')})`};
 /* лёд расходится от последней потерянной снежинки */
 function freeze(){
- const i=$('ice');if(reduce)return;const e=(g.st.tab==='hero'&&document.querySelector('.ovl.R .flk'))||$('mini'),r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,R=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+ const i=$('ice');if(reduce)return;const e=($('battle').hidden?g.st.tab==='hero'&&document.querySelector('.ovl.R .flk'):document.querySelector('#battle .ovl.R .flk'))||$('mini'),r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,R=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
  const at=jag(x+'px',y+'px','px');
  an(i,[{clipPath:at(0)},{clipPath:at(R*.3),offset:.22},{clipPath:at(R*.34),offset:.4},{clipPath:at(R*.72),offset:.62},{clipPath:at(R*.76),offset:.74},{clipPath:at(R*1.7)}],{duration:1150,delay:160});
  const f=ghost('inset:0;background:#e6f8ff;opacity:0');f.animate([{opacity:0},{opacity:.28,offset:.2},{opacity:0}],{duration:420,delay:160,easing:'ease'}).finished.then(()=>f.remove(),()=>f.remove());
@@ -49,7 +49,7 @@ function freeze(){
 /* лёд раскалывается и осыпается */
 function thaw(){
  const i=$('ice');if(reduce)return;i.animate([{opacity:0,visibility:'hidden'},{opacity:0,visibility:'hidden'}],{duration:350});
- const W=innerWidth,Hh=innerHeight,land=W>=Hh,C=land?5:3,Rr=land?3:5,V=[],hero=g.st.tab==='hero';
+ const W=innerWidth,Hh=innerHeight,land=W>=Hh,C=land?5:3,Rr=land?3:5,V=[],hero=g.st.tab==='hero'||!$('battle').hidden;
  for(let y=0;y<=Rr;y++)for(let x=0;x<=C;x++)V.push([(x+(x%C?Math.random()*.6-.3:0))*W/C,(y+(y%Rr?Math.random()*.6-.3:0))*Hh/Rr]);
  const fr=document.createDocumentFragment(),all=[];
  for(let y=0;y<Rr;y++)for(let x=0;x<C;x++){const k=y*(C+1)+x,q=[V[k],V[k+1],V[k+C+2],V[k+C+1]],l=Math.min(...q.map(p=>p[0])),t=Math.min(...q.map(p=>p[1])),w=Math.max(...q.map(p=>p[0]))-l,h=Math.max(...q.map(p=>p[1]))-t;

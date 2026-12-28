@@ -534,13 +534,20 @@ ul.ask{margin:8px 0;padding-left:20px;color:#d7e2fb}ul.ask li{margin:4px 0}
 .frz b{display:block;font-size:15px}.frz small{display:block;font-size:13px;line-height:1.3;color:#dff4ff}
 .frzt{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid #cdf1ff99;background:#bfeaff2e;color:#e6f8ff;font-weight:800;font-size:12.5px;vertical-align:2px}
 /* треснувший лёд поверх всего интерфейса: нажатия проходят насквозь, над лицом героя, шапкой и панелями он прозрачнее */
-#ice{position:fixed;inset:0;z-index:10;pointer-events:none;opacity:0;visibility:hidden;transform:scale(1.08);transition:opacity .9s ease-out,transform 1.2s ease-out,visibility .9s;background:center/cover no-repeat;
+#ice{position:fixed;inset:0;z-index:31;pointer-events:none;opacity:0;visibility:hidden;transform:scale(1.08);transition:opacity .9s ease-out,transform 1.2s ease-out,visibility .9s;background:center/cover no-repeat;
  -webkit-mask-composite:source-in;mask-composite:intersect}
 body.frozen #ice{opacity:1;visibility:visible;transform:none;background-image:url(../img/ice-p-1.webp);
  --m:linear-gradient(#0006 58px,#000 110px),linear-gradient(#000 69%,#0000004d 75%),radial-gradient(ellipse 34vw 17vh at 50% 34%,#00000040 45%,#000);-webkit-mask-image:var(--m);mask-image:var(--m)}
 @media(min-aspect-ratio:1/1){body.frozen #ice{background-image:url(../img/ice-l-1.webp);
  --m:linear-gradient(#0006 58px,#000 110px),radial-gradient(ellipse 430px 190px at var(--cx,50%) 100%,#00000040 72%,#000),radial-gradient(ellipse 21vh 24vh at var(--cx,50%) 33%,#00000040 45%,#000)}}
 body.frozen:not([data-view=hero]):not([data-view=pick]) #ice{opacity:.42;-webkit-mask-image:none;mask-image:none}
+/* в битве лёд лежит поверх противника, а над его лицом и над своей панелью он прозрачнее */
+body.frozen.fighting[data-view][data-view] #ice{opacity:.9;
+ --m:linear-gradient(#0009 50px,#000 100px),linear-gradient(#000 48%,#00000052 60%),radial-gradient(ellipse 40vw 17vh at 50% 24%,#00000059 45%,#000);-webkit-mask-image:var(--m);mask-image:var(--m)}
+@media(min-aspect-ratio:1001/1000){body.frozen.fighting[data-view][data-view] #ice{--m:linear-gradient(#000 62%,#00000052 72%),radial-gradient(ellipse 260px 210px at 0 0,#0006 60%,#000),radial-gradient(ellipse 220px 130px at 100% 0,#0006 60%,#000),radial-gradient(ellipse 250px 34vh at 50% 32%,#00000059 55%,#000)}}
+@media(min-aspect-ratio:1001/1000) and (max-height:540px){body.frozen.fighting[data-view][data-view] #ice{--m:linear-gradient(90deg,#000 40%,#00000052 50%),radial-gradient(ellipse 15vw 40vh at 23% 40%,#00000059 45%,#000)}}
+/* под открытым окном или карточкой улики читают текст */
+body.frozen[data-view][data-view][data-view]:has(.modal:not([hidden])) #ice{opacity:.42;-webkit-mask-image:none;mask-image:none}
 body.frozen .ovl .lbl{color:#eaf4ff}
 body.frozen[data-view=hero] #bg img,body.frozen[data-view=pick] #bg img{filter:saturate(.7) brightness(.96)}
 

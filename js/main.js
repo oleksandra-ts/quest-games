@@ -1,6 +1,6 @@
 /* Вход по паролю и запуск игры. Какая игра — в адресе: ?g=имя-ссылки */
 import {connect} from './api.js';
-import {startGame} from './game.js?v=20261228-8';
+import {startGame} from './game.js?v=20261228-9';
 
 const $ = id => document.getElementById(id);
 const gameId = (new URLSearchParams(location.search).get('g') || '').toLowerCase();

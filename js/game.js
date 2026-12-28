@@ -2,7 +2,7 @@
 import {sound} from './sound.js?v=20261228-7';
 import {motion} from './motion.js?v=20261228-7';
 import {rename,fill} from './hero-names.js?v=20261228-1';
-import {battle,strip} from './battle.js?v=20261228-7';
+import {battle,strip} from './battle.js?v=20261228-9';
 const WORDS={gm:'Ведущий',panel:'Пульт ведущего',link:'Связь с ведущим',advice:'Советы ведущему',tok:'Снежинка',toks:'Снежинки',frozen:'Герой заморожен',thaw:'Попроси друга разморозить тебя'};
 export function startGame({pack,files,gameId,api,askHost,onLogout}){
 const S=(p,f='none',w=2)=>`<svg viewBox="0 0 24 24" fill="${f}" stroke="${f==='none'?'currentColor':'none'}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -102,7 +102,8 @@ function foePic(){const k=G.fight?.k;if(!foe()||!hasPic())return '';
 function outcome(p,h){const b=(p.bon.includes('h')?1:0)+(p.bon.includes('u')?1:0)+(p.bon.includes('d')?2:0),t=p.last+h.s[p.stat]+b;
  const [c,txt]=t>=6?['ok','Получилось!']:t>=4?['pa','Получилось, но с подвохом']:['fa','Не вышло… история поворачивает'];
  return {t,c,txt,how:`${p.last} на кубике + ${h.s[p.stat]} (${STATS[p.stat]})${b?' + '+b+' бонус':''}`}}
-const BON=h=>[['h','Друг помогает','+1'],['u',h.bonus,'+1'],['d','Мой рисунок','+2']];
+/* бонусы: игрок отмечает их сам; умение у каждого героя своё */
+const BON=h=>[['h','Друг помогает','+1','и сказал, как'],['u',h.bonus,'+1','умение героя'],['d','Мой рисунок','+2','на бумаге']];
 /* экран битвы лежит поверх всего; st.bmin: игрок свернул его в полоску */
 let hurt=0,bHtml='';
 function renderBattle(){
@@ -158,7 +159,7 @@ addEventListener('resize',placeTip);
 /* блоки страницы героя, они же на экране битвы */
 function skills(){const all=[...H[st.hero].skills,...extras()];return `<div class="ovl L"><div class="lbl">Умения</div>${all.map((x,i)=>`<button class="ski${x[3]?' new':''}" data-sk="${i}" aria-pressed="${skTip===i}"><span class="flk skt">${ic(x[0])}</span><small>${x[2]}</small></button>`).join('')}${skTip!=null&&all[skTip]?`<div class="tipc glass">${all[skTip][3]?`<b style="color:var(--gold)">${all[skTip][3]}.</b> `:''}${all[skTip][1]}</div>`:''}</div>`}
 const courage=()=>`<div class="ovl R"><div class="lbl">Отвага</div>${flakes(H_())}</div>`;
-function power(){const h=H[st.hero],p=H_();return `<div class="pw"><div class="rune">${IC[h.ab[2]]}</div><div><b>${h.ab[0]} <em>· 1 раз за игру</em></b><small>${h.ab[1]}</small></div><button class="usedsm" data-used aria-pressed="${p.used}" aria-label="${p.used?'Сила использована':'Отметить, что сила использована'}" title="${p.used?'Сила использована':'Отметить, когда используешь'}">${p.used?'✓':''}</button></div>`}
+function power(){const h=H[st.hero],p=H_();return `<div class="pw"><div class="rune">${IC[h.ab[2]]}</div><div><b>${h.ab[0]} <em>· ${p.used?"использована":"1 раз за игру"}</em></b><small>${h.ab[1]}</small></div><button class="usedsm" data-used${p.used?" disabled":""} aria-pressed="${p.used}" aria-label="${p.used?'Сила использована':'Отметить, что сила использована'}" title="${p.used?'Сила использована':'Отметить, когда используешь'}">${p.used?'✓':''}</button></div>`}
 function renderHero(){
  const h=H[st.hero],p=H_();
  $('hOvl').innerHTML=skills()+courage();placeTip();
@@ -179,7 +180,7 @@ function renderMap(){
 function renderRoll(){
  const h=H[st.hero],p=P(),sh=H_();
  $('rStat').innerHTML=STATS.map((n,i)=>`<button aria-pressed="${p.stat===i}" data-st="${i}"><span>${n}</span><small>+${h.s[i]}</small></button>`).join('');
- $('rBon').innerHTML=BON(h).map(b=>`<button aria-pressed="${p.bon.includes(b[0])}" data-bon="${b[0]}"><span>${b[1]}</span><small>${b[2]}</small></button>`).join('');
+ $('rBon').innerHTML=BON(h).map(b=>`<button aria-pressed="${p.bon.includes(b[0])}" data-bon="${b[0]}"><span>${b[1]}<em>${b[3]}</em></span><small>${b[2]}</small></button>`).join('');
  $('own').innerHTML=[1,2,3,4,5,6].map(n=>`<button data-own="${n}">${n}</button>`).join('');
  $('rr').innerHTML=h.rr?`<span class="lbl">${h.rrName||'Можно перебросить'}</span>${Array.from({length:h.rr},(_,k)=>k).map(k=>`<i class="${k<sh.rr?'on':''}">${ic('star')}</i>`).join('')}${sh.rr>0&&p.last?`<button class="btn ghost" data-reroll style="min-height:42px;font-size:15px">Перебросить</button>`:''}`:'';
  showOut(false);
@@ -264,6 +265,9 @@ const froz=id=>H[id].frozen||W.frozen;
 function flakeBar(note,all){return `<div class="act"><div class="ah">${W.toks} отваги</div>${note?`<div class="an">${note}</div>`:''}<div class="fbg">${team().map(id=>{const h=H[id],n=G.h[id].fl;return `<div class="fbt${n?'':' ice'}" style="--hc:${h.acc}"><div class="tp"><span class="ava"><img src="${art(id)}" alt=""></span><span class="n">${ic('flake')}${n}</span></div><span class="nmx">${h.name}</span>${n?'':`<span class="st">${froz(id)}</span>`}<div class="bb"><button class="btn ghost pm" data-gpm="${id}:-1" aria-label="${h.name}: минус ${W.tok.toLowerCase()}"${n?'':' disabled'}>−</button><button class="btn ghost pm" data-gpm="${id}:1" aria-label="${h.name}: плюс ${W.tok.toLowerCase()}"${n<5?'':' disabled'}>+</button></div></div>`}).join('')}</div>${all?'<div class="grow"><button class="btn" data-gall>+1 '+W.tok.toLowerCase()+' всем</button></div>':''}</div>`}
 function powBar(ids){return `<div class="act"><div class="ah">Особые силы · отметьте, если использована</div><div class="acts" style="margin:0">${ids.map(id=>{const u=G.h[id].used;return `<button class="chip${u?' on':''}" data-gused="${id}" aria-pressed="${u}">${u?'✓ ':''}${H[id].name}: ${H[id].ab[0]}</button>`}).join('')}</div></div>`}
 function fightBox(k){const f=FOES.find(x=>x.k===k),x=fst(k);const on=G.fight?.k===k,win=f.need&&x.h>=f.need;return `<div class="fgt"><div class="rw fshow"><button class="btn${on&&!win?' ghost':''}" data-gshow="${k}" aria-pressed="${on}">${on?win?'Закончить битву':'Убрать битву у игроков':'Показать битву игрокам'}</button><p>${on?'✓ Игроки видят противника и счёт.':'У игроков откроется экран битвы.'}${HAS.has(k)?'':' Картинки нет, вместо неё будет значок.'}</p></div><div class="rw"><b>Круг ${x.r}</b><button class="btn ghost pm" data-ground="${k}:-1" aria-label="Предыдущий круг"${x.r>1?'':' disabled'}>−</button><button class="btn ghost" data-ground="${k}:1">Следующий</button></div>${f.need?`<div class="rw"><b>Успехи</b><div class="pips" role="img" aria-label="${x.h} из ${f.need}">${Array.from({length:f.need},(_,i)=>`<span class="pip${i<x.h?' on':''}"></span>`).join('')}</div></div><div class="rw"><button class="btn ghost pm" data-ghit="${k}:-1" aria-label="Убрать успех"${x.h?'':' disabled'}>−</button>${x.h>=f.need?'<span class="here2">★ Победа!</span>':`<button class="btn" data-ghit="${k}:1">+ успех</button>`}</div>`:''}</div>`}
+/* бросок в бою: общие слова для всех игр, свои подвохи игра кладёт в fr: {pa, fa} */
+function fightRules(b){return FOES.find(f=>f.k===b.foe).need?rollBox({s:'по очереди',who:'Игрок говорит, что делает, и бросает кубик, в телефоне или обычный. Складываем: кубик + характеристика + бонусы.',
+ ok:'Успех. Нажмите «+ успех» ниже.',pa:'Тоже успех, но с маленькой неприятностью: поскользнулся, потерял шапку, застрял. Снежинку не снимайте.',fa:'Успеха нет, противник отвечает. Чаще всего это минус снежинка.',...b.fr}):''}
 function rollBox(r){return `<div class="roll"><div class="rh">Бросок: ${r.s}</div>${r.who?`<div class="tip">${r.who}</div>`:''}<div class="o"><span class="ok">6+</span><div>${r.ok}</div><span class="pa">4–5</span><div>${r.pa}</div><span class="fa">≤3</span><div>${r.fa}</div></div></div>`}
 /* советы ведущему: say — сказать вслух, ask — спросить, do — что могут герои, mute — если молчат, fail — если не вышло, note — важно */
 const HT={say:'Скажите вслух',ask:'Спросите',do:'Что могут сделать герои',mute:'Если молчат',fail:'Если не получилось',note:'Важно'};
@@ -287,7 +291,7 @@ function beat(b,i,sid,cur){
  else if(b.k==='say')h+=`<div class="say"><span class="who">${b.who}</span> <span class="v">${b.v}</span><q>${b.q}</q></div>${b.x||''}`;
  else h+=b.x||'';
  if(b.k==='ask')h+=`<ul class="ask">${b.o.map(o=>`<li>${o}</li>`).join('')}</ul>`;
- if(b.r)h+=rollBox(b.r);
+ if(b.k==='fight')h+=fightRules(b);else if(b.r)h+=rollBox(b.r);
  if(b.k==='fight')h+=`<div class="act"><div class="ah">Счёт боя: ${FOES.find(f=>f.k===b.foe).nm}</div>${fightBox(b.foe)}</div>`;
  if(b.fl||b.k==='fight'||(b.r&&sid!=='prep'))h+=flakeBar(b.fl,b.all);
  if(b.k==='fight')h+=powBar(team());else if(b.pw)h+=powBar(b.pw);
@@ -377,7 +381,7 @@ document.addEventListener('click',e=>{
  if(d.bmin!==undefined){st.bmin=true;render();$('bStrip').firstChild?.focus({preventScroll:true});return}
  if(d.bopen!==undefined){st.bmin=false;render();return}
  if(d.bthrow!==undefined){skTip=null;bThrow();return}
- if(d.used!==undefined){setHero(st.hero,{used:!H_().used});render();return}
+ if(d.used!==undefined){if(!H_().used)setHero(st.hero,{used:true});render();return} // вернуть силу может только ведущий
  if(d.sk!==undefined){skTip=skTip===+d.sk?null:+d.sk;render();return}
  if(d.full!==undefined){p.full=!p.full;render();return}
  if(d.view!==undefined){p.view=+d.view;p.full=false;render();return}

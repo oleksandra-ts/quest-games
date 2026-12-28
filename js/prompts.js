@@ -54,6 +54,7 @@ function plain(pack, names) {
 export function build(kit, own, A, pack) {
   const {pairs, left} = pairUp(A?.players, pack?.player?.heroes);
   pack = plain(pack, gameNames(A, pack?.player?.heroes).names || {});
+  const full = h => clean([h.name, h.nick].filter(Boolean).join(' '));
   const now = h => h && pack.player.heroes.find(x => x.id === h.id);
   pairs.forEach(x => { x[1] = now(x[1]) }); left.forEach((h, i) => { left[i] = now(h) });
   const desc = own.desc || {}, ready = kit.ready?.[pack?.player?.title] || {}, dict = own.en || {}, en = {}, items = [];
@@ -83,9 +84,9 @@ export function build(kit, own, A, pack) {
   const dress = (key, i, h) => { const c = hues[i], told = key in desc || !!ready['hero:' + h?.id]; if (!c) return {}; return {hue: c[0], color: c[4], costume: `the whole costume is clearly ${c[4]}, this is the hero's signature colour, neutral leather and metal only as small details; ${told ? '' : CUT[i % CUT.length] + '; '}${told ? look.mat : sew(i)}`, pose: told ? '' : POSE[i % POSE.length]} };
   const hero = (key, name, sub, text, i, h, p) => push('hero', key, name, sub, text, {id: h && 'hero:' + h.id, file: h?.art || '', ratio: '2:3', color: h?.acc ? [h.acc, h.acc2].filter(Boolean).join(' and ') : kit.colors[i % kit.colors.length],
     young: !p?.age || p.age < 18, ...(p ? {pid: p.id, ...dress(key, i, h)} : {}), photo: own.photo?.[key] ?? !!(p && p.like !== 'Полностью придуманный'), near: p?.like === 'Немного похож'});
-  pairs.forEach(([p, h], i) => hero('hero:' + p.name.toLowerCase(), h?.name || p.hero, [h?.title || cap(p.role), p.name].filter(Boolean).join(' · '),
+  pairs.forEach(([p, h], i) => hero('hero:' + p.name.toLowerCase(), h ? full(h) : p.hero, [h?.title || cap(p.role), p.name].filter(Boolean).join(' · '),
     [who(p), clean(h?.title || p.role), p.look && 'обязательно: ' + p.look, p.item && 'с собой: ' + p.item, p.traits].filter(Boolean).join('; '), i, h, p));
-  left.forEach((h, i) => hero('hero:' + h.id, clean(h.name), clean(h.title), [clean(h.title), ...(h.skills || []).map(s => clean(s[1]))].filter(Boolean).join('; '), pairs.length + i, h));
+  left.forEach((h, i) => hero('hero:' + h.id, full(h), clean(h.title), [clean(h.title), ...(h.skills || []).map(s => clean(s[1]))].filter(Boolean).join('; '), pairs.length + i, h));
 
   if (A?.villain) push('vil', 'villain', 'Злодей', 'Кто мешает героям', clean(A.villain), {ratio: '2:3'});
   const seen = new Set(), side = (name, text) => { name = clean(name); const k = name.toLowerCase(); if (!name || name === 'Вы' || name.includes('{') || seen.has(k)) return; seen.add(k); push('side', 'side:' + k, name, 'Из истории', [name, clean(text)].filter(Boolean).join('. '), {ratio: '2:3'}) };

@@ -23,6 +23,8 @@ const PL=pack.player,HOST=pack.host||null,W={...WORDS,...PL.words};
 Object.assign(IC,PL.icons);
 /* имена, которые автор поменял в анкете, лежат в PL.names */
 const H=Object.fromEntries(PL.heroes.map(h=>[h.id,rename(h,PL.names?.[h.id])])),ORDER=PL.heroes.map(h=>h.id);
+/* полное имя: прозвище того же вида, что и имя, чтобы не сливалось с родом занятий */
+const whole=h=>h.nick?`${h.name} <span>${h.nick}</span>`:h.name;
 const STATS=PL.stats||['Сила','Ловкость','Смекалка'],SIC=['psw','bolt','bulb'];
 /* Герой ведущего (в игре включено PL.hostHero): он выбывает, и тексты меняются.
    Метка [[id:пока герой в игре|если он выбыл]], id * значит любой герой. */
@@ -107,7 +109,7 @@ function renderPick(){
  const k=st.cand,h=H[k];theme(k);setBg(k);
  const lead=!!PL.hostHero&&st.lead===true,gone=k===out;
  $('avs').innerHTML=ORDER.map(x=>`<button class="av${x===out?' gone':''}" aria-pressed="${x===k}" data-cand="${x}" aria-label="${H[x].name}${x===out?', ведёт игру':''}"><img src="${art(x)}" alt=""></button>`).join('');
- $('pInfo').innerHTML=`<div class="sp"><div><div class="nm">${h.name}</div><div class="tt">${h.title}</div>${G.h[k].fl?'':`<span class="frzt">❄ ${froz(k)}</span>`}<div class="abil"><div class="rune">${IC[h.ab[2]]}</div><div><b>${h.ab[0]}</b><small>${h.ab[1]}</small></div></div></div><div class="pbars">${bars(h)}</div><div class="sbars psb">${h.s.map((v,i)=>`<div class="sb"><span class="gem">${ic(SIC[i])}</span><div><div class="sl"><span>${STATS[i]}</span><b>${v}</b></div><i style="--w:${v/3*100}%"></i></div></div>`).join('')}</div></div>${gone?`<p class="leadn" role="status"><b>${h.name} не участвует:</b> этот человек сегодня ведёт игру</p>${HOST?`<button class="btn" data-back>Вернуть в историю</button>`:''}`
+ $('pInfo').innerHTML=`<div class="sp"><div><div class="nm">${whole(h)}</div><div class="tt">${h.title}</div>${G.h[k].fl?'':`<span class="frzt">❄ ${froz(k)}</span>`}<div class="abil"><div class="rune">${IC[h.ab[2]]}</div><div><b>${h.ab[0]}</b><small>${h.ab[1]}</small></div></div></div><div class="pbars">${bars(h)}</div><div class="sbars psb">${h.s.map((v,i)=>`<div class="sb"><span class="gem">${ic(SIC[i])}</span><div><div class="sl"><span>${STATS[i]}</span><b>${v}</b></div><i style="--w:${v/3*100}%"></i></div></div>`).join('')}</div></div>${gone?`<p class="leadn" role="status"><b>${h.name} не участвует:</b> этот человек сегодня ведёт игру</p>${HOST?`<button class="btn" data-back>Вернуть в историю</button>`:''}`
   :`${PL.hostHero?`<button class="lead" role="switch" aria-checked="${lead}" data-lead><i aria-hidden="true"></i><span><b>Я ведущий</b><small>${lead?`${h.name} выйдет из истории`:'Отметь, если ведёшь игру'}</small></span></button>`:''}<button class="btn" data-pick="${k}">${lead?'Вести игру':`Играть за ${h.acuse||h.name}`}</button>`}`;
 }
 
@@ -121,7 +123,7 @@ function renderHero(){
  const L=`<div class="ovl L"><div class="lbl">Умения</div>${all.map((x,i)=>`<button class="ski${x[3]?' new':''}" data-sk="${i}" aria-pressed="${skTip===i}"><span class="flk skt">${ic(x[0])}</span><small>${x[2]}</small></button>`).join('')}${skTip!=null&&all[skTip]?`<div class="tipc glass">${all[skTip][3]?`<b style="color:var(--gold)">${all[skTip][3]}.</b> `:''}${all[skTip][1]}</div>`:''}</div>`;
  const R=`<div class="ovl R"><div class="lbl">Отвага</div>${flakes(p)}</div>`;
  $('hOvl').innerHTML=L+R;placeTip();
- $('hPan').innerHTML=`${p.fl===0?`<div class="frz" role="status">${ic('flake')}<div><b>${froz(st.hero)}</b><small>${W.thaw}</small></div></div>`:''}<div class="hrow"><div class="nm">${h.name}</div><div class="tt">${h.title}</div></div>
+ $('hPan').innerHTML=`${p.fl===0?`<div class="frz" role="status">${ic('flake')}<div><b>${froz(st.hero)}</b><small>${W.thaw}</small></div></div>`:''}<div class="hrow"><div class="nm">${whole(h)}</div><div class="tt">${h.title}</div></div>
  <div class="sbars">${h.s.map((v,i)=>`<div class="sb"><span class="gem">${ic(SIC[i])}</span><div><div class="sl"><span>${STATS[i]}</span><b>${v}</b></div><i style="--w:${v/3*100}%"></i></div></div>`).join('')}</div>
  <div class="pw"><div class="rune">${IC[h.ab[2]]}</div><div><b>${h.ab[0]} <em>· 1 раз за игру</em></b><small>${h.ab[1]}</small></div><button class="usedsm" data-used aria-pressed="${p.used}" aria-label="${p.used?'Сила использована':'Отметить, что сила использована'}" title="${p.used?'Сила использована':'Отметить, когда используешь'}">${p.used?'✓':''}</button></div>`;
 }
@@ -197,7 +199,7 @@ function render(){
  $('pick').hidden=on;$('app').hidden=!on;
  if(!on){renderPick();save();return}
  const h=H[st.hero],p=H_();theme(st.hero);setBg(st.hero);
- $('bAva').innerHTML=`<img src="${art(st.hero)}" alt="">`;$('bName').textContent=h.name;$('bTitle').textContent=h.title;
+ $('bAva').innerHTML=`<img src="${art(st.hero)}" alt="">`;$('bName').textContent=h.name;$('bTitle').textContent=h.nick||h.title;$('bTitle').className=h.nick?'nk':'';
  $('mini').innerHTML=[0,1,2].map(k=>`<i class="${k<p.fl?'':'off'}">${ic('flake')}</i>`).join('');
  const nav=TABS.map(t=>`<button data-tab="${t[0]}" aria-current="${st.tab===t[0]}">`);
  $('side').innerHTML=TABS.map((t,i)=>nav[i]+`<small>${t[2]}</small><b>${t[1]}</b></button>`).join('');

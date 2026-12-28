@@ -28,10 +28,11 @@ function word(s, sex, k) {
 }
 export const decline = (name, sex, c) => c in CASE ? name.split(/([\s-]+)/).map((w, i) => i % 2 ? w : word(w, sex, CASE[c])).join('') : name;
 
-/* герой с новым именем; прозвище стоит в начале подписи: «Сломанный Компас, картограф» */
+/* герой с новым именем: name короткое, для сценария; nick прозвище, вместе с ним это полное имя; title только род занятий.
+   В файле игры прозвище может стоять в начале подписи: «Сухие Носки, юнга» */
 export function rename(h, now) {
-  const [name, nick] = now || [], n = name || h.name, role = h.nick && h.title.startsWith(h.nick) ? h.title.slice(h.nick.length).replace(/^,\s*/, '') : h.title;
-  return {...h, name: n, title: name ? [nick, role].filter(Boolean).join(', ') : h.title, ...(h.sex ? {acuse: decline(n, h.sex, 'a')} : {})};
+  const [name, nick] = now || [h.name, h.nick], n = name || h.name, role = h.nick && h.title.startsWith(h.nick) ? h.title.slice(h.nick.length).replace(/^,\s*/, '') : h.title;
+  return {...h, name: n, nick: nick || '', title: h.nick ? role.charAt(0).toUpperCase() + role.slice(1) : h.title, ...(h.sex ? {acuse: decline(n, h.sex, 'a')} : {})};
 }
 /* подставляет имена вместо меток */
 export const fill = (s, H) => s.includes('{') ? s.replace(/\{(\w+)(?::([gdaip]))?\}/g, (m, id, c) => H[id]?.sex ? decline(H[id].name, H[id].sex, c) : m) : s;

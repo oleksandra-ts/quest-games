@@ -1,6 +1,7 @@
 /* Общий движок игр. Имён, сюжета, улик и картинок здесь нет: они приходят из базы после пароля. */
-import {sound} from './sound.js?v=20261228-1';
-import {motion} from './motion.js?v=20261228-1';
+import {sound} from './sound.js?v=20261228-2';
+import {motion} from './motion.js?v=20261228-2';
+import {rename,fill} from './hero-names.js?v=20261228-1';
 const WORDS={gm:'Ведущий',panel:'Пульт ведущего',link:'Связь с ведущим',advice:'Советы ведущему',tok:'Снежинка',toks:'Снежинки',frozen:'Герой заморожен',thaw:'Попроси друга разморозить тебя'};
 export function startGame({pack,files,gameId,api,askHost,onLogout}){
 const S=(p,f='none',w=2)=>`<svg viewBox="0 0 24 24" fill="${f}" stroke="${f==='none'?'currentColor':'none'}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -21,12 +22,15 @@ const ic=k=>IC[k]||(String(k).startsWith('<svg')?k:IC.star);
 /* Содержание игры приходит из базы после пароля: PL видят все, HOST только ведущий */
 const PL=pack.player,HOST=pack.host||null,W={...WORDS,...PL.words};
 Object.assign(IC,PL.icons);
-const H=Object.fromEntries(PL.heroes.map(h=>[h.id,h])),ORDER=PL.heroes.map(h=>h.id);
+/* имена, которые автор поменял в анкете, лежат в PL.names */
+const H=Object.fromEntries(PL.heroes.map(h=>[h.id,rename(h,PL.names?.[h.id])])),ORDER=PL.heroes.map(h=>h.id);
+/* полное имя: прозвище того же вида, что и имя, чтобы не сливалось с родом занятий */
+const whole=h=>h.nick?`${h.name} <span>${h.nick}</span>`:h.name;
 const STATS=PL.stats||['Сила','Ловкость','Смекалка'],SIC=['psw','bolt','bulb'];
 /* Герой ведущего (в игре включено PL.hostHero): он выбывает, и тексты меняются.
    Метка [[id:пока герой в игре|если он выбыл]], id * значит любой герой. */
 let out=null;
-const tok=s=>s.includes('[[')?s.replace(/\[\[([\w*]+):([\s\S]*?)\|([\s\S]*?)\]\]/g,(_,id,a,b)=>(id==='*'?out:id===out)?b:a).replace(/<li><\/li>|<p><\/p>/g,''):s;
+const tok=s=>fill(s.includes('[[')?s.replace(/\[\[([\w*]+):([\s\S]*?)\|([\s\S]*?)\]\]/g,(_,id,a,b)=>(id==='*'?out:id===out)?b:a).replace(/<li><\/li>|<p><\/p>/g,''):s,H);
 const cook=x=>typeof x==='string'?tok(x):Array.isArray(x)?x.map(cook).filter((v,i)=>v!==''||x[i]===''):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,cook(v)])):x;
 const SRC=HOST?{locs:HOST.locs,clues:HOST.clues,gifts:HOST.gifts||{},scenes:HOST.scenes,foes:HOST.foes,hints:HOST.hints||{},rules:HOST.rules}:{locs:pack.locs,clues:pack.clues,gifts:pack.gifts,scenes:[],foes:[],hints:{},rules:[]};
 let LOCS,CLUES,GIFTS,SC,FOES,HINT,RULES;
@@ -42,7 +46,7 @@ let G=structuredClone(pack.state),online=true;
 /* Отметка «ведущий» хранится в числе перебросов героя: столько в игре не бывает, а база принимает его только от ведущего */
 const HOSTING=9;
 function sync(){out=PL.hostHero?ORDER.find(id=>G.h[id].rr===HOSTING)||null:null;
- const x=PL.hostHero?cook(SRC):SRC;LOCS=x.locs;CLUES=x.clues;GIFTS=x.gifts;SC=x.scenes;HINT=x.hints;RULES=x.rules;FOES=out?x.foes.map(f=>({...f,need:f.needOut||f.need})):x.foes}
+ const x=PL.hostHero||PL.heroes[0].sex?cook(SRC):SRC;LOCS=x.locs;CLUES=x.clues;GIFTS=x.gifts;SC=x.scenes;HINT=x.hints;RULES=x.rules;FOES=out?x.foes.map(f=>({...f,need:f.needOut||f.need})):x.foes}
 const team=()=>ORDER.filter(id=>id!==out);
 /* Места внутри главы (locs[i].spots: nm, sh коротко, ic, x, y в процентах карты). G.seen: где уже были, «глава-место» */
 const spots=l=>LOCS[l]?.spots||[];
@@ -103,7 +107,7 @@ function renderPick(){
  const k=st.cand,h=H[k];theme(k);setBg(k);
  const lead=!!PL.hostHero&&st.lead===true,gone=k===out;
  $('avs').innerHTML=ORDER.map(x=>`<button class="av${x===out?' gone':''}" aria-pressed="${x===k}" data-cand="${x}" aria-label="${H[x].name}${x===out?', ведёт игру':''}"><img src="${art(x)}" alt=""></button>`).join('');
- $('pInfo').innerHTML=`<div class="sp"><div><div class="nm">${h.name}</div><div class="tt">${h.title}</div>${G.h[k].fl?'':`<span class="frzt">❄ ${froz(k)}</span>`}<div class="abil"><div class="rune">${IC[h.ab[2]]}</div><div><b>${h.ab[0]}</b><small>${h.ab[1]}</small></div></div></div><div class="pbars">${bars(h)}</div><div class="sbars psb">${h.s.map((v,i)=>`<div class="sb"><span class="gem">${ic(SIC[i])}</span><div><div class="sl"><span>${STATS[i]}</span><b>${v}</b></div><i style="--w:${v/3*100}%"></i></div></div>`).join('')}</div></div>${gone?`<p class="leadn" role="status"><b>${h.name} не участвует:</b> этот человек сегодня ведёт игру</p>${HOST?`<button class="btn" data-back>Вернуть в историю</button>`:''}`
+ $('pInfo').innerHTML=`<div class="sp"><div><div class="nm">${whole(h)}</div><div class="tt">${h.title}</div>${G.h[k].fl?'':`<span class="frzt">❄ ${froz(k)}</span>`}<div class="abil"><div class="rune">${IC[h.ab[2]]}</div><div><b>${h.ab[0]}</b><small>${h.ab[1]}</small></div></div></div><div class="pbars">${bars(h)}</div><div class="sbars psb">${h.s.map((v,i)=>`<div class="sb"><span class="gem">${ic(SIC[i])}</span><div><div class="sl"><span>${STATS[i]}</span><b>${v}</b></div><i style="--w:${v/3*100}%"></i></div></div>`).join('')}</div></div>${gone?`<p class="leadn" role="status"><b>${h.name} не участвует:</b> этот человек сегодня ведёт игру</p>${HOST?`<button class="btn" data-back>Вернуть в историю</button>`:''}`
   :`${PL.hostHero?`<button class="lead" role="switch" aria-checked="${lead}" data-lead><i aria-hidden="true"></i><span><b>Я ведущий</b><small>${lead?`${h.name} выйдет из истории`:'Отметь, если ведёшь игру'}</small></span></button>`:''}<button class="btn" data-pick="${k}">${lead?'Вести игру':`Играть за ${h.acuse||h.name}`}</button>`}`;
 }
 
@@ -117,7 +121,7 @@ function renderHero(){
  const L=`<div class="ovl L"><div class="lbl">Умения</div>${all.map((x,i)=>`<button class="ski${x[3]?' new':''}" data-sk="${i}" aria-pressed="${skTip===i}"><span class="flk skt">${ic(x[0])}</span><small>${x[2]}</small></button>`).join('')}${skTip!=null&&all[skTip]?`<div class="tipc glass">${all[skTip][3]?`<b style="color:var(--gold)">${all[skTip][3]}.</b> `:''}${all[skTip][1]}</div>`:''}</div>`;
  const R=`<div class="ovl R"><div class="lbl">Отвага</div>${flakes(p)}</div>`;
  $('hOvl').innerHTML=L+R;placeTip();
- $('hPan').innerHTML=`${p.fl===0?`<div class="frz" role="status">${ic('flake')}<div><b>${froz(st.hero)}</b><small>${W.thaw}</small></div></div>`:''}<div class="hrow"><div class="nm">${h.name}</div><div class="tt">${h.title}</div></div>
+ $('hPan').innerHTML=`${p.fl===0?`<div class="frz" role="status">${ic('flake')}<div><b>${froz(st.hero)}</b><small>${W.thaw}</small></div></div>`:''}<div class="hrow"><div class="nm">${whole(h)}</div><div class="tt">${h.title}</div></div>
  <div class="sbars">${h.s.map((v,i)=>`<div class="sb"><span class="gem">${ic(SIC[i])}</span><div><div class="sl"><span>${STATS[i]}</span><b>${v}</b></div><i style="--w:${v/3*100}%"></i></div></div>`).join('')}</div>
  <div class="pw"><div class="rune">${IC[h.ab[2]]}</div><div><b>${h.ab[0]} <em>· 1 раз за игру</em></b><small>${h.ab[1]}</small></div><button class="usedsm" data-used aria-pressed="${p.used}" aria-label="${p.used?'Сила использована':'Отметить, что сила использована'}" title="${p.used?'Сила использована':'Отметить, когда используешь'}">${p.used?'✓':''}</button></div>`;
 }
@@ -197,7 +201,7 @@ function renderBase(){
  $('pick').hidden=on;$('app').hidden=!on;
  if(!on){renderPick();save();return}
  const h=H[st.hero],p=H_();theme(st.hero);setBg(st.hero);
- $('bAva').innerHTML=`<img src="${art(st.hero)}" alt="">`;$('bName').textContent=h.name;$('bTitle').textContent=h.title;
+ $('bAva').innerHTML=`<img src="${art(st.hero)}" alt="">`;$('bName').textContent=h.name;$('bTitle').textContent=h.nick||h.title;$('bTitle').className=h.nick?'nk':'';
  $('mini').innerHTML=[0,1,2].map(k=>`<i class="${k<p.fl?'':'off'}">${ic('flake')}</i>`).join('');
  const nav=TABS.map(t=>`<button data-tab="${t[0]}" aria-current="${st.tab===t[0]}">`);
  $('side').innerHTML=TABS.map((t,i)=>nav[i]+`<small>${t[2]}</small><b>${t[1]}</b></button>`).join('');

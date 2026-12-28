@@ -378,6 +378,11 @@ begin
   on conflict (id) do update set title = excluded.title, answers = excluded.answers, updated_at = now();
   if jsonb_typeof(p_art) = 'object' then update quest.forms set art = p_art where id = p_game; end if;
   if jsonb_typeof(p_brief) = 'object' then update quest.forms set brief = p_brief where id = p_game; end if;
+  -- имена героев из анкеты сразу попадают в загруженную игру
+  if jsonb_typeof(p_art->'names') = 'object' then
+    update quest.games set player = player || jsonb_build_object('names', p_art->'names'), updated_at = now()
+      where id = p_game and player->'names' is distinct from p_art->'names';
+  end if;
   if p_welcome is not null then
     update quest.games set player = player || jsonb_build_object('welcome', btrim(p_welcome)) where id = p_game;
   end if;
@@ -441,7 +446,7 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   perform quest.need_author(p_key);
   return jsonb_build_object('kit', (select data from quest.kit), 'pack', (select jsonb_build_object(
-    'player', jsonb_build_object('title', player->'title', 'heroes', player->'heroes'),
+    'player', jsonb_build_object('title', player->'title', 'heroes', player->'heroes', 'names', player->'names'),
     'host', jsonb_build_object('locs', host->'locs', 'foes', host->'foes', 'scenes', host->'scenes')) from quest.games where id = p_game));
 end $$;
 

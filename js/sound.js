@@ -1,5 +1,5 @@
 /* Звуки игры. Файлов нет: всё звучит из Web Audio. Браузер разрешает звук только после первого касания страницы. */
-import * as fx from './sound-fx.js?v=20261228-1';
+import * as fx from './sound-fx.js?v=20261228-2';
 const KEY = 'quest-sound';
 let on = true, ctx = null, room = null;
 try { on = localStorage.getItem(KEY) !== 'off' } catch {}

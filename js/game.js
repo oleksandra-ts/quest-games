@@ -1,8 +1,8 @@
 /* Общий движок игр. Имён, сюжета, улик и картинок здесь нет: они приходят из базы после пароля. */
-import {sound} from './sound.js?v=20261228-3';
-import {motion} from './motion.js?v=20261228-3';
+import {sound} from './sound.js?v=20261228-4';
+import {motion} from './motion.js?v=20261228-4';
 import {rename,fill} from './hero-names.js?v=20261228-1';
-import {battle,strip} from './battle.js?v=20261228-3';
+import {battle,strip} from './battle.js?v=20261228-4';
 const WORDS={gm:'Ведущий',panel:'Пульт ведущего',link:'Связь с ведущим',advice:'Советы ведущему',tok:'Снежинка',toks:'Снежинки',frozen:'Герой заморожен',thaw:'Попроси друга разморозить тебя'};
 export function startGame({pack,files,gameId,api,askHost,onLogout}){
 const S=(p,f='none',w=2)=>`<svg viewBox="0 0 24 24" fill="${f}" stroke="${f==='none'?'currentColor':'none'}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -197,6 +197,9 @@ function renderClues(){
 }
 let relT=[];const coming=new Set();
 const later=(f,ms)=>relT.push(setTimeout(f,ms));
+/* волшебство ждёт, пока открыта карточка улики или битва: под ними его не увидят */
+const covered=()=>!$('rev').hidden||!$('battle').hidden;
+const seenBy=(f,ms)=>later(function go(){covered()?later(go,400):f()},ms);
 function renderRelic(){
  const box=$('relic'),have=parts(),done=made();
  if(!box.firstChild)box.innerHTML=`<div class="rel glass orn"><div class="rst"><i class="aura"></i><i class="wave"></i><i class="wave"></i><i class="wave"></i><button class="rbt" data-ring aria-label="${RL.nm}">${RL.svg}</button></div><p class="rtx" role="status"></p></div><ul class="rls glass"></ul>`;
@@ -207,9 +210,10 @@ function renderRelic(){
  if(!done)rel.classList.remove('made','dzin');else if(!join&&!relT.length)rel.classList.add('made');
  st.relic=shown();
  add.forEach(i=>coming.add(i));
- add.forEach((i,n)=>later(()=>{coming.delete(i);if(!parts().includes(i))return;const e=el(i);e.classList.add('got','new');sound.play('magic');const b=e.getBoundingClientRect();
+ add.forEach((i,n)=>seenBy(()=>{coming.delete(i);if(!parts().includes(i))return;const e=el(i);e.classList.add('got','new');sound.play('magic');const b=e.getBoundingClientRect();
   for(const ms of [350,700,1050])later(()=>burst((b.left+b.width/2)/innerWidth,(b.top+b.height/2)/innerHeight),ms);later(()=>e.classList.remove('new'),2600)},450+n*1500));
- if(join){const t=add.length?add.length*1500+1600:700;later(()=>{if(made()){rel.classList.add('made','making');sound.play('magic')}},t);later(()=>{if(made()){burst(.5,.35);burst(.5,.35);ring()}},t+1700);later(()=>{rel.classList.remove('making');relT=[];if(st.tab==='relic'&&!st.gm)render()},t+4800)}
+ if(join){const t=add.length?add.length*1500+1600:700;seenBy(()=>{if(made()){rel.classList.add('made','making');sound.play('magic')}
+  later(()=>{if(made()){burst(.5,.35);burst(.5,.35);ring()}},1700);later(()=>{rel.classList.remove('making');relT=[];if(st.tab==='relic'&&!st.gm)render()},4800)},t)}
  else if(add.length)later(()=>{relT=[]},add.length*1500+3300);
  rel.querySelector('.rbt').disabled=!done;
  rel.querySelector('.rtx').innerHTML=done?RL.txt[2]:have.length===RL.parts.length?RL.txt[1]:`${RL.txt[0]} <b>${have.length}&nbsp;из&nbsp;${RL.parts.length}</b>`;

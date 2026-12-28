@@ -10,7 +10,9 @@
 <link rel="icon" href="img/icon-game-32.png" sizes="32x32"><link rel="icon" href="img/icon-game.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="img/icon-game-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Philosopher:ital,wght@0,400;0,700;1,700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/game.css?v=20261227-2">
+<link rel="stylesheet" href="css/game.css?v=20261228-7">
+<link rel="stylesheet" href="css/motion.css?v=20261228-7">
+<link rel="stylesheet" href="css/battle.css?v=20261228-7">
 <link rel="stylesheet" href="css/login.css">
 </head>
 <body data-view="login">
@@ -30,6 +32,7 @@
     <div class="badge"><div class="ava" id="bAva"></div><div><b id="bName"></b><small id="bTitle"></small></div></div>
     <span class="net" id="net"></span><button class="snd" id="snd"></button><div class="mini" id="mini" aria-label="Отвага"></div>
   </header>
+  <div id="bStrip" hidden></div>
   <div class="shell">
     <nav class="side" id="side"></nav>
     <main>
@@ -49,6 +52,7 @@
   </div>
   <nav class="tabs glass" id="tabs"></nav>
 </div>
+<section id="battle" role="dialog" aria-modal="true" aria-labelledby="bTtl" hidden></section>
 <section id="gmv" hidden>
   <header class="top">
     <button class="back" id="gmExit" aria-label="К выбору героя"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -74,6 +78,7 @@
 </section>
 <div class="modal" id="kp" hidden><div class="kp glass orn"><h3>Секретный код</h3><p id="kpBy"></p><div class="code" id="code"></div><div class="keys" id="keys"></div><div class="msg" id="msg"></div><button class="btn ghost wide" id="closeKp" style="margin-top:8px">Закрыть</button></div></div>
 <div class="modal" id="hint" role="dialog" aria-modal="true" aria-labelledby="hTtl" hidden><div class="glass hbox"><div class="hhd"><div><small id="hWho"></small><h3 id="hTtl"></h3></div><button class="back" id="hClose" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="hbd" id="hBody" tabindex="0"></div><div class="hft"><button class="btn" id="hOk">Понятно</button></div></div></div>
+<div class="modal" id="rev" role="dialog" aria-modal="true" aria-labelledby="revT" hidden></div>
 <section id="hello" hidden><div class="sky" aria-hidden="true"></div><div class="hi">
   <svg class="big" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1l2.2 8.8L23 12l-8.8 2.2L12 23l-2.2-8.8L1 12l8.8-2.2z"/></svg>
   <small>Добро пожаловать</small><h1 id="wTtl"></h1><p id="wTxt"></p>
@@ -86,6 +91,6 @@
   <button class="btn wide" id="lGo">Войти</button><button class="btn ghost wide" type="button" id="lBack" hidden>Назад</button>
 </form></div>
 <script src="config.js"></script>
-<script type="module" src="js/main.js?v=20261227-2"></script>
+<script type="module" src="js/main.js?v=20261228-7"></script>
 </body>
 </html>

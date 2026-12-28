@@ -168,12 +168,25 @@ begin
   return n::int;
 end $$;
 
+-- Картинка противника: файл foe-<k> из игры или та, что автор загрузил в админке, в разделе «Картинки»
+create or replace function quest.foe_pic(g quest.games, p_k text) returns table (mime text, data bytea)
+language sql stable set search_path = '' as $$
+  select f.mime, f.data from (
+    select 1 o, x.mime, x.data from quest.files x where x.game = g.id and x.name = 'foe-' || p_k
+    union all
+    select 2, p.mime, p.data from quest.photos p where p.game = coalesce(g.test_of, g.id) and p.name =
+      (select 'art/side:' || lower(btrim(e->>'nm')) from jsonb_array_elements(g.host->'foes') e where e->>'k' = p_k limit 1)
+  ) f order by f.o limit 1
+$$;
+
 -- Состояние игры. У закрытых мест игрок видит только название (или lk, если настоящее название выдаёт тайну),
--- целиком получает только открытые места, найденные улики и подаренную вещь.
+-- целиком получает только открытые места, найденные улики, подаренную вещь и противника, пока идёт битва.
 create or replace function quest.view(g quest.games, p_role text) returns jsonb
 language sql stable set search_path = '' as $$
   select jsonb_build_object('ver', g.ver, 'state', g.state) ||
-    case when p_role = 'host' then '{}'::jsonb else jsonb_build_object(
+    case when p_role = 'host' then '{"fights": true}'::jsonb else jsonb_build_object(
+      'foe', (select jsonb_build_object('nm', e->'nm', 'need', e->'need', 'needOut', e->'needOut', 'pic', exists (select 1 from quest.foe_pic(g, e->>'k')))
+                from jsonb_array_elements(g.host->'foes') e where e->>'k' = g.state->'fight'->>'k' limit 1),
       'locs', (select coalesce(jsonb_agg(case when i - 1 <= (g.state->>'max')::int then l
                  else jsonb_build_object('x', l->'x', 'y', l->'y', 'ch', l->'ch', 'nm', coalesce(l->'lk', l->'nm')) end order by i), '[]'::jsonb)
                  from jsonb_array_elements(g.host->'locs') with ordinality t(l, i)),
@@ -232,13 +245,20 @@ declare s quest.sessions := quest.session(p_token); g quest.games;
 begin
   select * into g from quest.games where id = s.game;
   return quest.view(g, s.role) || jsonb_build_object('role', s.role, 'player', g.player)
-    || case when s.role = 'host' then jsonb_build_object('host', g.host) else '{}'::jsonb end;
+    || case when s.role = 'host' then jsonb_build_object('host', g.host, 'pics', (select coalesce(jsonb_agg(e->'k'), '[]'::jsonb)
+         from jsonb_array_elements(g.host->'foes') e where exists (select 1 from quest.foe_pic(g, e->>'k')))) else '{}'::jsonb end;
 end $$;
 
 create or replace function public.quest_file(p_token text, p_name text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare s quest.sessions := quest.session(p_token);
+declare s quest.sessions := quest.session(p_token); g quest.games;
 begin
+  -- противника игрок видит только во время битвы с ним
+  if p_name like 'foe%' then
+    select * into g from quest.games where id = s.game;
+    if p_name not like 'foe:%' or (s.role <> 'host' and g.state->'fight'->>'k' is distinct from substr(p_name, 5)) then return null; end if;
+    return (select jsonb_build_object('mime', f.mime, 'data', encode(f.data, 'base64')) from quest.foe_pic(g, substr(p_name, 5)) f);
+  end if;
   return (select jsonb_build_object('mime', f.mime, 'data', encode(f.data, 'base64'))
             from quest.files f where f.game = s.game and f.name = p_name);
 end $$;
@@ -314,6 +334,13 @@ begin
       (select distinct e from jsonb_array_elements(p_patch->'seen') e
         where jsonb_typeof(e) = 'string' and e#>>'{}' ~ '^[0-9]{1,2}-[0-9]{1,2}$' limit 100) q));
   end if;
+  -- битва, которую ведущий показывает игрокам; null её убирает
+  if p_patch ? 'fight' then
+    v := p_patch->'fight';
+    if jsonb_typeof(v) = 'object' and exists (select 1 from jsonb_array_elements(g.host->'foes') e where e->'k' = v->'k') then
+      st := st || jsonb_build_object('fight', jsonb_build_object('k', v->'k', 'h', coalesce(quest.int_in(v->'h', 0, 9), 0), 'r', coalesce(quest.int_in(v->'r', 1, 99), 1)));
+    else st := st - 'fight'; end if;
+  end if;
   if jsonb_typeof(p_patch->'h') = 'object' then
     for k, v in select * from jsonb_each(p_patch->'h') loop
       h := st->'h'->k;
@@ -378,6 +405,11 @@ begin
   on conflict (id) do update set title = excluded.title, answers = excluded.answers, updated_at = now();
   if jsonb_typeof(p_art) = 'object' then update quest.forms set art = p_art where id = p_game; end if;
   if jsonb_typeof(p_brief) = 'object' then update quest.forms set brief = p_brief where id = p_game; end if;
+  -- имена героев из анкеты сразу попадают в загруженную игру
+  if jsonb_typeof(p_art->'names') = 'object' then
+    update quest.games set player = player || jsonb_build_object('names', p_art->'names'), updated_at = now()
+      where id = p_game and player->'names' is distinct from p_art->'names';
+  end if;
   if p_welcome is not null then
     update quest.games set player = player || jsonb_build_object('welcome', btrim(p_welcome)) where id = p_game;
   end if;
@@ -441,7 +473,7 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   perform quest.need_author(p_key);
   return jsonb_build_object('kit', (select data from quest.kit), 'pack', (select jsonb_build_object(
-    'player', jsonb_build_object('title', player->'title', 'heroes', player->'heroes'),
+    'player', jsonb_build_object('title', player->'title', 'heroes', player->'heroes', 'names', player->'names'),
     'host', jsonb_build_object('locs', host->'locs', 'foes', host->'foes', 'scenes', host->'scenes')) from quest.games where id = p_game));
 end $$;
 

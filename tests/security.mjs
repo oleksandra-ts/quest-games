@@ -17,7 +17,7 @@ const pack = s => ({
   p_player: {title: 'Игра ' + s, map: 'map', heroes: [{id: 'x', name: 'Икс', rr: 3}, {id: 'y', name: 'Игрек'}]},
   p_host: {locs: ['ОДИН', 'ДВА', 'ТРИ'].map((n, i) => ({x: i, y: i, ch: 'Глава', nm: s + '-МЕСТО-' + n, d: s + '-ОПИСАНИЕ-' + n, ...(i === 2 && {lk: 'ТУМАН'}), spots: [{nm: s + '-ВНУТРИ-' + n}]})),
     clues: [['111', 'А'], ['222', 'Б']].map(([code, t]) => ({code, t: s + '-УЛИКА-' + t, x: 'СЕКРЕТ', when: 'СЕКРЕТ'})),
-    gifts: {g1: ['', s + '-ПОДАРОК-1'], g2: ['', s + '-ПОДАРОК-2']}, scenes: [{nm: s + '-РАЗГАДКА'}]}});
+    gifts: {g1: ['', s + '-ПОДАРОК-1'], g2: ['', s + '-ПОДАРОК-2']}, foes: [{k: 'w', nm: s + '-Враг1', need: 3, note: 'СЕКРЕТ'}, {k: 't', nm: s + '-ВРАГ2', need: 4, needOut: 3, note: 'СЕКРЕТ'}], scenes: [{nm: s + '-РАЗГАДКА'}]}});
 const save = (p_game, p_player_pw, p_host_pw, p = pack(p_game.toUpperCase())) => ok('quest_author_save', {p_key, p_game, p_player_pw, p_host_pw, ...p});
 await save('one', 'Ёжик под сосной 11', 'барсук-на-луне-22'); await save('two', 'пингвин-в-шарфе-33', 'жираф-в-лифте-44');
 const px = Buffer.from('картинка').toString('base64');
@@ -59,6 +59,20 @@ await test('ведущий отмечает места, лишнее отбра�
   assert.deepEqual((await ok('quest_load', {p_token: P1})).state.seen.sort(), ['1-0', '1-3']);
   await no('quest_host_set', {p_token: P1, p_patch: {seen: []}}, /host_only/);
   await ok('quest_host_set', {p_token: H1, p_patch: {seen: []}}) });
+await test('противника игрок видит только во время битвы с ним', async () => {
+  const see = async () => JSON.stringify([await ok('quest_load', {p_token: P1}), await ok('quest_state', {p_token: P1, p_ver: 0})]), pic = (p_token, p_name) => ok('quest_file', {p_token, p_name});
+  await ok('quest_author_file', {p_key, p_game: 'one', p_name: 'foe-t', p_mime: 'image/png', p_data: px});
+  await ok('quest_author_form', {p_key, p_game: 'one', p_title: 'a', p_answers: 'b'}); await ok('quest_author_photo_set', {p_key, p_game: 'one', p_name: 'art/side:one-враг1', p_data: px});
+  assert.deepEqual((await ok('quest_load', {p_token: H1})).pics, ['w', 't']);
+  assert.ok(!/Враг1|ВРАГ2/.test(await see())); for (const n of ['foe:t', 'foe-t', 'foe:w', 'foe:']) assert.equal(await pic(P1, n), null, n);
+  await no('quest_host_set', {p_token: P1, p_patch: {fight: {k: 't', h: 1, r: 1}}}, /host_only/);
+  await ok('quest_host_set', {p_token: H1, p_patch: {fight: {k: 'w', h: 2, r: 99999, evil: 1}}});
+  const d = await ok('quest_state', {p_token: P1, p_ver: 0}); assert.deepEqual(d.state.fight, {k: 'w', h: 2, r: 1}); assert.deepEqual(d.foe, {nm: 'ONE-Враг1', need: 3, needOut: null, pic: true});
+  assert.ok(!/ВРАГ2|СЕКРЕТ/.test(JSON.stringify(d.foe) + (await see()).match(/ВРАГ2/))); assert.ok(await pic(P1, 'foe:w')); assert.equal(await pic(P1, 'foe:t'), null); assert.equal(await pic(P1, 'foe-t'), null); assert.equal(await pic(P1, 'art/side:one-враг1'), null);
+  assert.ok(await pic(H1, 'foe:t')); assert.equal(await pic(H2, 'foe:t'), null);
+  await ok('quest_host_set', {p_token: H1, p_patch: {fight: {k: 'нет', h: 1, r: 1}}}); assert.ok(!('fight' in (await ok('quest_state', {p_token: P1, p_ver: 0})).state));
+  await ok('quest_host_set', {p_token: H1, p_patch: {fight: {k: 't', h: 1, r: 1}}}); await ok('quest_host_set', {p_token: H1, p_patch: {cl: [1]}}); assert.equal((await ok('quest_state', {p_token: P1, p_ver: 0})).state.fight.k, 't');
+  await ok('quest_host_set', {p_token: H1, p_patch: {fight: null}}); assert.equal(await pic(P1, 'foe:t'), null); assert.ok(!/ВРАГ2/.test(await see())); await pool.query("delete from quest.forms") });
 await test('вход в одну игру не даёт ни данных, ни картинок другой', async () => {
   assert.ok(!JSON.stringify(await ok('quest_load', {p_token: H1})).includes('TWO')); assert.equal(await ok('quest_file', {p_token: H1, p_name: 'two-pic'}), null);
   assert.equal(Buffer.from((await ok('quest_file', {p_token: P1, p_name: 'one-pic'})).data, 'base64').toString(), 'картинка');
@@ -78,6 +92,9 @@ await test('анкету и фото видит только автор, чер�
   const l = await ok('quest_author_list', {p_key}); assert.deepEqual(l.map(g => [g.id, g.live, g.photos.length]).sort(), [['draft', false, 1], ['one', true, 1], ['two', true, 0]]);
   for (const p_token of [P1, H1]) { assert.ok(!JSON.stringify(await ok('quest_load', {p_token})).includes('АНКЕТА')); assert.equal(await ok('quest_file', {p_token, p_name: 'фото'}), null) }
   await ok('quest_author_form', {p_key, p_game: 'one', p_title: 'Имя', p_answers: 'АНКЕТА', p_welcome: ' Привет '}); assert.deepEqual(await ok('quest_hello', {p_game: 'one'}), {title: 'Игра ONE', text: 'Привет'});
+  /* имена героев из анкеты попадают в игру, и только в свою */
+  await ok('quest_author_form', {p_key, p_game: 'one', p_title: 'Имя', p_answers: 'АНКЕТА', p_art: {names: {a: ['Новое', 'Имя']}}});
+  assert.deepEqual((await pool.query("select id from quest.games where player->'names' is not null")).rows, [{id: 'one'}]);
   assert.equal(await ok('quest_hello', {p_game: 'draft'}), null); assert.equal((await login('draft', '')).ok, false);
   await ok('quest_author_delete', {p_key, p_game: 'draft'}); assert.equal((await ok('quest_author_list', {p_key})).length, 2); assert.equal((await pool.query("select count(*)::int n from quest.photos where game='draft'")).rows[0].n, 0) });
 await test('по ссылке на анкету можно только отправить ответы, один раз и в свою игру', async () => {

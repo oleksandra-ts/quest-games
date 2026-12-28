@@ -1,0 +1,36 @@
+/* Движение: кривые, нажатия, окна, карточка новой улики, звезда на карте */
+/* движение: одни и те же кривые на всю игру */
+:root{--e-out:cubic-bezier(.23,1,.32,1);--e-io:cubic-bezier(.77,0,.175,1);--e-drawer:cubic-bezier(.32,.72,0,1)}
+.view.on{animation:none}
+.btn,.hq,.back,.nav,.pill,.chip,.opt button,.own button,.keys button,.chap button,.usedsm,.ski,.av{transition:scale .16s var(--e-out)}
+.btn:active,.hq:active{transform:none}
+:is(.btn,.hq,.back,.nav,.pill,.chip,.opt button,.own button,.keys button,.chap button,.usedsm,.ski,.av):active{scale:.96}
+.modal{opacity:1;transition:opacity .22s var(--e-out),display .22s allow-discrete}
+.modal>.glass{transition:scale .26s var(--e-out),translate .26s var(--e-out)}
+.modal[hidden]{opacity:0;pointer-events:none}.modal[hidden]>.glass{scale:.96;translate:0 10px}
+@starting-style{.modal:not([hidden]){opacity:0}.modal:not([hidden])>.glass{scale:.96;translate:0 10px}}
+@media(max-width:980px){.gside{transition:transform .38s var(--e-drawer),visibility .38s}}
+.beat{transition:opacity .25s ease}
+#ice{transition:opacity .3s ease-out,visibility .3s;transform:none}
+.shake{animation:shk .36s var(--e-out)}@keyframes shk{20%{translate:-7px}45%{translate:5px}70%{translate:-3px}}
+.mx{position:fixed;z-index:40;pointer-events:none;margin:0}
+/* карточка новой улики */
+#rev{z-index:30;perspective:1200px;overflow:hidden}
+#rev .rv{position:relative;display:grid;width:min(380px,100%);min-height:min(440px,72dvh);transform-style:preserve-3d;cursor:pointer}
+#rev[hidden] .rv{scale:1;translate:0}
+.rvf{grid-area:1/1;border-radius:28px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:grid;padding:26px 24px 22px}
+.rvf.glass{backdrop-filter:none;-webkit-backdrop-filter:none;position:relative}
+.rvb{place-items:center;--g:#8fe0ff;background:radial-gradient(90% 60% at 50% 100%,#4fd0ff70,transparent),linear-gradient(180deg,#17335f,#0a1a3c)!important}
+.rvb .big{display:grid;place-items:center;gap:14px;color:#e6f8ff;font:700 24px Philosopher,serif}
+.rvb .big svg{width:116px;height:116px;filter:drop-shadow(0 0 18px #4fd0ff)}
+.rvb .ice{position:absolute;inset:0;border-radius:inherit;background:url(../img/ice-p-1.webp) 62% 46%/150%;opacity:.95;box-shadow:inset 0 0 40px #bff0ff80}
+.rvt{transform:rotateY(180deg);--g:var(--gold);align-content:start;grid-template-rows:auto auto 1fr auto;background:radial-gradient(90% 46% at 50% 0,#ffd36e2b,transparent),linear-gradient(180deg,#13244a,#081129)!important}
+.rvt small{font-weight:800;font-size:13px;letter-spacing:.06em;color:var(--gold)}
+.rvt h3{margin:6px 0 10px;font:700 30px/1.15 Philosopher,serif;color:#fff}
+.rvt p{margin:0 0 18px;font-size:17px;line-height:1.5;color:#e1eafc}
+.rvt .btn{width:100%}
+/* звезда, которая ведёт команду по карте */
+.trv{position:absolute;left:0;top:0;z-index:4;pointer-events:none;width:26px;height:26px;margin:-13px 0 0 -13px;color:var(--gold);filter:drop-shadow(0 0 8px var(--gold))}
+.trv:not(.dot)::before{content:"";position:absolute;inset:-22px;border-radius:50%;background:radial-gradient(circle,#ffe9a8,#ffd36e90 28%,transparent 68%)}.trv svg{position:relative}
+.trv.dot{filter:none}.trv.dot::before{content:"";position:absolute;inset:3px;border-radius:50%;background:radial-gradient(circle,#fff,#ffe08c 35%,transparent 70%)}
+.trv svg{width:100%;height:100%;display:block}

@@ -1,0 +1,69 @@
+/* Экран битвы. Рамка из кристаллов одинакова у всех противников: img/battle-frame-1.webp */
+#battle{--acc:#ff5d73;--acc2:#ff9a5a;position:fixed;inset:0;z-index:22;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;background:radial-gradient(90% 60% at 50% 0,#5a1230,transparent),radial-gradient(80% 50% at 50% 100%,#2b0d33,transparent),#090512;animation:fin .45s ease-out}
+#battle[hidden],#bStrip[hidden]{display:none}
+#battle button{color:#fff}
+body.fighting{overflow:hidden}body.fighting #fx{z-index:23;pointer-events:none;opacity:.55}
+.fcard{position:relative;flex:none;height:clamp(230px,41dvh,440px);overflow:hidden;background:#12060f}
+.fcard>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 16%;transition:filter .8s}
+.fcard::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(transparent 52%,#0b0412e6 88%)}
+.fcard::after{content:"";position:absolute;inset:-6px;z-index:2;border:52px solid transparent;border-image:url(../img/battle-frame-1.webp) 190 / 52px stretch;pointer-events:none}
+.fcard.won>img{filter:grayscale(.8) brightness(.5)}
+.fname{position:absolute;z-index:3;left:44px;right:44px;bottom:38px;text-align:center}
+.fname small{font-size:12.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#ffd0d0;text-shadow:0 1px 4px #000}
+.fname h2{margin:2px 0 0;font:700 clamp(28px,7.6vw,46px)/1.05 Philosopher,serif;color:#fff;text-shadow:0 2px 6px #000,0 0 22px var(--acc);text-wrap:balance;outline:0}
+.femb{position:absolute;left:50%;top:40%;translate:-50% -50%;width:min(34vw,15dvh,190px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;color:#ffd9d9;border:1px solid #ff9aa8;background:radial-gradient(circle,#7a1c38,#1a0716 74%);box-shadow:0 0 60px #ff5d7366}.femb svg{width:50%;height:50%}
+.fmin{position:absolute;z-index:4;top:calc(10px + env(safe-area-inset-top));right:12px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid #ffb3bd99;background:#1a0716e6;font:800 14px Nunito,sans-serif}
+.fpan{flex:1;display:grid;align-content:start;gap:12px;width:100%;max-width:560px;margin:0 auto;padding:4px 14px calc(18px + env(safe-area-inset-bottom))}
+.fscore{display:grid;gap:8px;text-align:center}.fscore p{margin:0;font-size:15px;color:#f0dbe4}.fscore p b{color:#fff}
+.fpips{display:flex;justify-content:center;gap:8px}
+.fpips i{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;border:1.5px solid #ffffff4d;background:#040a18b3;color:#ffffff40}
+.fpips svg{width:25px;height:25px}
+.fpips .on{border-color:#ffd36e;color:#ffd36e;background:#4a350f;box-shadow:inset 0 0 12px #ffd36e66,0 0 16px #ffd36e55}
+.fpips .pop{animation:fpop .7s cubic-bezier(.2,1.6,.4,1)}
+.fscore.won{gap:16px;padding-top:14px}.fscore.won p{font:700 44px/1 Philosopher,serif;color:#ffd36e;text-shadow:0 0 24px #ffb93d}
+.fteam{display:flex;justify-content:center;gap:6px 14px;flex-wrap:wrap}
+.fteam>div{display:flex;align-items:center;gap:7px;text-align:left;font-size:13px}.fteam b{display:block;line-height:1.1;color:#fff}
+#battle .ava{flex:none;width:32px;height:32px;border-radius:50%;overflow:hidden;border:2px solid var(--hc,var(--acc))}#battle .ava img,#bStrip .ava img{width:100%;height:100%;object-fit:cover;object-position:50% 22%}
+.fteam:has(>:nth-child(4)){display:grid;grid-template-columns:repeat(4,auto)}.fteam:has(>:nth-child(4))>div{flex-direction:column;gap:3px;text-align:center}.fteam:has(>:nth-child(4)) .n{justify-content:center}
+.fteam .n{display:flex;align-items:center;gap:3px;font:700 16px/1.1 Philosopher,serif;color:#fff}.fteam .n svg{width:14px;height:14px;color:var(--cy)}
+.fteam .ice .ava{filter:grayscale(.8) brightness(1.15);border-color:#cdf1ff}.fteam .ice .n{color:#cdf1ff}
+/* свой герой: его цвета, чтобы не путать с противником */
+.fme{display:grid;gap:10px;padding:12px;border-radius:22px;border:1px solid color-mix(in srgb,var(--acc) 55%,#ffffff40);background:linear-gradient(180deg,#0e1a3cf2,#081027f2);box-shadow:inset 0 0 18px -4px color-mix(in srgb,var(--acc) 70%,transparent)}
+.fme h3{display:flex;align-items:center;gap:9px;margin:0;font:700 21px/1.1 Philosopher,serif;color:#fff}.fme h3 small{margin-left:auto;font:700 14px Nunito,sans-serif;color:#d7e2fb;text-align:right}
+.fice{display:flex;align-items:center;gap:8px;margin:0;padding:8px 12px;border-radius:12px;background:#cdf1ff24;color:#e4f8ff;font-size:14.5px;font-weight:700}.fice svg{flex:none;width:18px;height:18px;color:var(--cy)}
+.fst{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fst button,.fbo button,.fsk button{border:1.5px solid #ffffff38;background:#040a1899;border-radius:14px;font:800 14px Nunito,sans-serif}
+.fst button{min-height:66px;padding:6px 2px;display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;align-items:center;gap:2px 7px}
+.fst b{font:700 25px/1 Philosopher,serif}.fst span{grid-column:1/-1;font-size:13.5px}.fst svg{width:20px;height:20px;color:color-mix(in srgb,var(--acc) 55%,#fff)}
+#battle [aria-pressed=true]:is([data-st],[data-bon]){border-color:color-mix(in srgb,var(--acc) 60%,#fff);background:color-mix(in srgb,var(--acc) 34%,#081027);box-shadow:0 0 14px color-mix(in srgb,var(--acc) 45%,transparent)}
+.fbo{display:flex;flex-wrap:wrap;gap:8px}.fbo button{flex:1 1 auto;min-height:44px;padding:4px 10px;font-size:13.5px;line-height:1.2}.fbo [aria-pressed=true]::before{content:"✓ "}
+.fro{display:flex;align-items:center;gap:14px;min-height:62px}.fro .die{flex:none;width:58px!important;height:58px!important;font-size:32px!important;border-radius:16px!important;margin:0!important}
+.fout{display:grid;gap:2px}.fout b{font:700 20px/1.12 Philosopher,serif}.fout small{font-size:13.5px;color:#d7e2fb}.fout .ok{color:var(--ok)}.fout .pa{color:var(--pa)}.fout .fa{color:var(--fa)}
+.fgo{display:flex;gap:8px}.fgo .btn{flex:1 1 0;min-height:52px;padding:0 12px;font-size:17px}.fgo .ghost{font-size:15px}
+.fme details{border-top:1px solid #ffffff1f}.fme summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:800;cursor:pointer;list-style:none}.fme summary::-webkit-details-marker{display:none}.fme summary::after{content:"▾"}.fme [open] summary::after{rotate:180deg}
+.fsk{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #ffffff14}.fsk>svg{width:24px;height:24px;color:color-mix(in srgb,var(--acc) 55%,#fff)}.fsk p{margin:0;font-size:14.5px;line-height:1.35;color:#e6edfc}.fsk p b{color:#fff}.fsk button{min-height:44px;padding:0 12px}.fsk.off p{opacity:.6}
+/* свёрнутая битва */
+#bStrip{--acc:#ff5d73;position:sticky;top:76px;z-index:8;max-width:1180px;margin:0 auto;padding:0 16px 10px}
+#bStrip button{width:100%;display:flex;align-items:center;gap:12px;padding:7px 14px 7px 8px;min-height:58px;color:#fff;text-align:left;border-radius:18px;border:1px solid #ff8f9f;background:linear-gradient(100deg,#5a1230f7,#1a0716f7);box-shadow:0 8px 24px #0009}
+#bStrip .ava{flex:none;width:42px;height:42px;border-radius:12px;overflow:hidden;display:grid;place-items:center;border:1.5px solid #ff9aa8;background:#1a0716}#bStrip .ava svg{width:24px;height:24px}
+#bStrip b{flex:1;font:700 18px/1.1 Philosopher,serif}#bStrip .fpips{gap:4px}#bStrip .fpips i{width:25px;height:25px;border-radius:8px}#bStrip .fpips svg{width:15px;height:15px}
+/* пульт */
+.fgt .fshow .btn{min-height:46px;font-size:15.5px;padding:0 18px}.fgt .fshow p{flex-basis:100%;margin:0;font-size:14px;color:#c6d2f2}
+#battle.hurt .fcard>img,#battle.hurt .femb{animation:fhurt .55s}
+@media(max-width:380px){.fbo button{padding:4px 7px;font-size:12.5px}.fst span{font-size:12.5px}}
+@media(min-width:760px) and (min-aspect-ratio:1/1){
+ #battle{flex-direction:row;justify-content:center;align-items:center;gap:clamp(18px,3vw,48px);padding:20px 24px}
+ .fcard{height:min(calc(100dvh - 40px),900px);aspect-ratio:2/3;max-width:46vw;border-radius:10px;align-self:center}
+ .fcard::after{border-width:72px;border-image-width:72px}.fname{bottom:62px;left:58px;right:58px}.femb{width:42%}
+ .fpan{flex:0 1 480px;margin:0;padding:0;max-height:calc(100dvh - 40px);overflow-y:auto}.fmin{position:fixed;top:20px;right:24px}
+}
+@media(min-width:760px) and (min-aspect-ratio:1/1) and (max-width:1180px){.fpan{padding-top:56px}}
+@media(max-height:480px) and (min-width:760px){.fcard::after{border-width:44px;border-image-width:44px}.fname{bottom:30px;left:30px;right:30px}.fname h2{font-size:24px}}
+@media(max-width:900px) and (max-aspect-ratio:1/1) and (min-width:600px){.fcard{height:52dvh}.fcard::after{border-width:80px;border-image-width:80px}.fname{bottom:64px}}
+@keyframes fin{from{opacity:0;transform:scale(1.06)}}
+@keyframes fpop{0%{transform:scale(.3) rotate(-30deg)}60%{transform:scale(1.25)}100%{transform:none}}
+@keyframes fhurt{20%{transform:translateX(-12px);filter:brightness(2.1)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}100%{transform:none;filter:none}}
+@media(prefers-reduced-motion:reduce){#battle,#battle.hurt .fcard>img,#battle.hurt .femb,.fpips .pop{animation:none}}
+/* низ рамки мягко уходит в фон; на низком телефоне картинка меньше, чтобы кубик был ближе */
+@media(max-aspect-ratio:1/1){.fcard{-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}.fcard.won{height:62dvh}}
+@media(max-aspect-ratio:1/1) and (max-height:700px){.fcard:not(.won){height:210px}.fcard::after{border-width:40px;border-image-width:40px}.fname{bottom:26px}}

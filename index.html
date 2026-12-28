@@ -10,8 +10,9 @@
 <link rel="icon" href="img/icon-game-32.png" sizes="32x32"><link rel="icon" href="img/icon-game.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="img/icon-game-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Philosopher:ital,wght@0,400;0,700;1,700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/game.css?v=20261228-2">
-<link rel="stylesheet" href="css/motion.css?v=20261228-2">
+<link rel="stylesheet" href="css/game.css?v=20261228-3">
+<link rel="stylesheet" href="css/motion.css?v=20261228-3">
+<link rel="stylesheet" href="css/battle.css?v=20261228-3">
 <link rel="stylesheet" href="css/login.css">
 </head>
 <body data-view="login">
@@ -31,6 +32,7 @@
     <div class="badge"><div class="ava" id="bAva"></div><div><b id="bName"></b><small id="bTitle"></small></div></div>
     <span class="net" id="net"></span><button class="snd" id="snd"></button><div class="mini" id="mini" aria-label="Отвага"></div>
   </header>
+  <div id="bStrip" hidden></div>
   <div class="shell">
     <nav class="side" id="side"></nav>
     <main>
@@ -50,6 +52,7 @@
   </div>
   <nav class="tabs glass" id="tabs"></nav>
 </div>
+<section id="battle" role="dialog" aria-modal="true" aria-labelledby="bTtl" hidden></section>
 <section id="gmv" hidden>
   <header class="top">
     <button class="back" id="gmExit" aria-label="К выбору героя"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -88,6 +91,6 @@
   <button class="btn wide" id="lGo">Войти</button><button class="btn ghost wide" type="button" id="lBack" hidden>Назад</button>
 </form></div>
 <script src="config.js"></script>
-<script type="module" src="js/main.js?v=20261228-2"></script>
+<script type="module" src="js/main.js?v=20261228-3"></script>
 </body>
 </html>

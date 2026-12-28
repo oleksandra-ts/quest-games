@@ -60,7 +60,18 @@ export function freeze(c, out, t) {
   [24, 23, 19, 15, 12, 11, 7, 3, 0].forEach((k, i) => tone(c, out, 783.99 * 2 ** (k / 12), t + .2 + i * .11, 1.3, .06, Math.sin(i * 2) * .5));
   tone(c, out, 98, t + 1.25, 1.4, .3); tone(c, out, 2349.3, t + 1.27, 1.6, .06); tone(c, out, 2489, t + 1.27, 1.4, .05);
 }
-const make = {magic, bell, freeze, ...fx};
+/* начало битвы: три удара в большой барабан и низкий рог */
+function drum(c, out, t, vol) {
+  const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(48, t + .22);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + .6); o.connect(g); g.connect(out); o.start(t); o.stop(t + .65);
+}
+export function battle(c, out, t) {
+  [[0, .3], [.28, .22], [.56, .38]].forEach(([at, v]) => drum(c, out, t + at, v));
+  for (const [f, at] of [[146.8, .7], [220, .95]]) for (const [r, v] of [[1, .09], [2, .05], [3, .03], [4, .012]]) tone(c, out, f * r, t + at, 1.5, v);
+}
+/* удачный удар */
+export function hit(c, out, t) { drum(c, out, t, .3); [12, 16, 19, 24].forEach((k, i) => tone(c, out, 392 * 2 ** (k / 12), t + .07 + i * .06, .9, .08, i * .2 - .3)) }
+const make = {magic, bell, freeze, battle, hit, ...fx};
 
 export const sound = {
   get on() { return on },

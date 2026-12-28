@@ -1,5 +1,6 @@
 /* Общий движок игр. Имён, сюжета, улик и картинок здесь нет: они приходят из базы после пароля. */
 import {sound} from './sound.js?v=20261227-2';
+import {rename,fill} from './hero-names.js?v=20261228-1';
 const WORDS={gm:'Ведущий',panel:'Пульт ведущего',link:'Связь с ведущим',advice:'Советы ведущему',tok:'Снежинка',toks:'Снежинки',frozen:'Герой заморожен',thaw:'Попроси друга разморозить тебя'};
 export function startGame({pack,files,gameId,api,askHost,onLogout}){
 const S=(p,f='none',w=2)=>`<svg viewBox="0 0 24 24" fill="${f}" stroke="${f==='none'?'currentColor':'none'}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -20,12 +21,13 @@ const ic=k=>IC[k]||(String(k).startsWith('<svg')?k:IC.star);
 /* Содержание игры приходит из базы после пароля: PL видят все, HOST только ведущий */
 const PL=pack.player,HOST=pack.host||null,W={...WORDS,...PL.words};
 Object.assign(IC,PL.icons);
-const H=Object.fromEntries(PL.heroes.map(h=>[h.id,h])),ORDER=PL.heroes.map(h=>h.id);
+/* имена, которые автор поменял в анкете, лежат в PL.names */
+const H=Object.fromEntries(PL.heroes.map(h=>[h.id,rename(h,PL.names?.[h.id])])),ORDER=PL.heroes.map(h=>h.id);
 const STATS=PL.stats||['Сила','Ловкость','Смекалка'],SIC=['psw','bolt','bulb'];
 /* Герой ведущего (в игре включено PL.hostHero): он выбывает, и тексты меняются.
    Метка [[id:пока герой в игре|если он выбыл]], id * значит любой герой. */
 let out=null;
-const tok=s=>s.includes('[[')?s.replace(/\[\[([\w*]+):([\s\S]*?)\|([\s\S]*?)\]\]/g,(_,id,a,b)=>(id==='*'?out:id===out)?b:a).replace(/<li><\/li>|<p><\/p>/g,''):s;
+const tok=s=>fill(s.includes('[[')?s.replace(/\[\[([\w*]+):([\s\S]*?)\|([\s\S]*?)\]\]/g,(_,id,a,b)=>(id==='*'?out:id===out)?b:a).replace(/<li><\/li>|<p><\/p>/g,''):s,H);
 const cook=x=>typeof x==='string'?tok(x):Array.isArray(x)?x.map(cook).filter((v,i)=>v!==''||x[i]===''):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,cook(v)])):x;
 const SRC=HOST?{locs:HOST.locs,clues:HOST.clues,gifts:HOST.gifts||{},scenes:HOST.scenes,foes:HOST.foes,hints:HOST.hints||{},rules:HOST.rules}:{locs:pack.locs,clues:pack.clues,gifts:pack.gifts,scenes:[],foes:[],hints:{},rules:[]};
 let LOCS,CLUES,GIFTS,SC,FOES,HINT,RULES;
@@ -41,7 +43,7 @@ let G=structuredClone(pack.state),online=true;
 /* Отметка «ведущий» хранится в числе перебросов героя: столько в игре не бывает, а база принимает его только от ведущего */
 const HOSTING=9;
 function sync(){out=PL.hostHero?ORDER.find(id=>G.h[id].rr===HOSTING)||null:null;
- const x=PL.hostHero?cook(SRC):SRC;LOCS=x.locs;CLUES=x.clues;GIFTS=x.gifts;SC=x.scenes;HINT=x.hints;RULES=x.rules;FOES=out?x.foes.map(f=>({...f,need:f.needOut||f.need})):x.foes}
+ const x=PL.hostHero||PL.heroes[0].sex?cook(SRC):SRC;LOCS=x.locs;CLUES=x.clues;GIFTS=x.gifts;SC=x.scenes;HINT=x.hints;RULES=x.rules;FOES=out?x.foes.map(f=>({...f,need:f.needOut||f.need})):x.foes}
 const team=()=>ORDER.filter(id=>id!==out);
 /* Места внутри главы (locs[i].spots: nm, sh коротко, ic, x, y в процентах карты). G.seen: где уже были, «глава-место» */
 const spots=l=>LOCS[l]?.spots||[];

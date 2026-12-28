@@ -1,5 +1,6 @@
 /* Промпты для картинок: кого рисовать, берём из анкеты и файла игры, шаблоны приходят из базы под ключом автора */
 import {COLORS} from './brief.js?v=20261227-1';
+import {parts, rename, fill as named, tagged} from './hero-names.js?v=20261228-1';
 
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const clean = s => String(s ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
@@ -28,8 +29,33 @@ function english(text, dict, used, need) {
   }).join('; ')).join('\n');
 }
 
+/* кто из участников каким героем играет: сначала по имени, остальные по порядку */
+function pairUp(players, heroes) {
+  const left = [...heroes || []], same = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase();
+  const match = p => { const i = left.findIndex(h => same(h.name, p.hero) || same(h.name, p.name)); return i < 0 ? null : left.splice(i, 1)[0] };
+  const pairs = (players || []).map(p => [p, match(p)]);
+  if (left.length && left.length === pairs.filter(x => !x[1]).length) for (const x of pairs) x[1] ||= left.shift();
+  return {pairs, left};
+}
+/* имена героев из анкеты для игры: {id: [имя, прозвище]}. old: имена поменяли, а в файле игры для них нет меток */
+export function gameNames(A, heroes) {
+  const own = pairUp(A?.players, heroes).pairs.filter(([p, h]) => h && p.hero !== p.name).map(([p, h]) => { const [n, k] = parts(p.hero), same = (x, y) => clean(x).toLowerCase() === clean(y).toLowerCase(); return [h.id, [same(n, h.name) ? h.name : n, same(k, h.nick) ? h.nick : k], h] });
+  return tagged(heroes) ? {names: Object.fromEntries(own)} : {old: own.some(([, n, h]) => !clean(h.name).toLowerCase().startsWith(n[0].toLowerCase()))};
+}
+/* тексты игры без меток: имена подставлены, все герои на месте */
+function plain(pack, names) {
+  if (!pack) return pack;
+  const {player, host} = pack, heroes = (player?.heroes || []).map(h => rename(h, names[h.id])), H = Object.fromEntries(heroes.map(h => [h.id, h]));
+  const text = JSON.stringify({locs: host?.locs, scenes: host?.scenes, foes: host?.foes}).replace(/\[\[[\w*]+:([\s\S]*?)\|[\s\S]*?\]\]/g, '$1');
+  return {player: {title: player?.title, map: player?.map, heroes}, host: JSON.parse(named(text, H))};
+}
+
 /* A — ответы анкеты (forArt из brief.js), own — правки автора: {worlds: [id], extra, desc: {ключ: текст}, en: {по-русски: перевод}, photo: {ключ: да/нет}, add: [{key, title}], hide: [ключ]} */
 export function build(kit, own, A, pack) {
+  const {pairs, left} = pairUp(A?.players, pack?.player?.heroes);
+  pack = plain(pack, gameNames(A, pack?.player?.heroes).names || {});
+  const now = h => h && pack.player.heroes.find(x => x.id === h.id);
+  pairs.forEach(x => { x[1] = now(x[1]) }); left.forEach((h, i) => { left[i] = now(h) });
   const desc = own.desc || {}, ready = kit.ready?.[pack?.player?.title] || {}, dict = own.en || {}, en = {}, items = [];
   const byName = n => kit.worlds.find(w => w.name === n), picked = (A?.worlds || []).map(byName).filter(Boolean);
   const mine = (own.worlds || [own.world]).map(id => kit.worlds.find(w => w.id === id)).filter(Boolean), chosen = mine.length ? mine : picked.length ? picked : [kit.worlds[0]];
@@ -48,10 +74,6 @@ export function build(kit, own, A, pack) {
   const spots = locs.length ? locs.map(spot) : kit.spots;
   push('map', 'map', 'Карта мира', locs.length ? 'Места из игры, по одному в строке' : 'Места выбранного мира, по одному в строке', (locs.length ? locs.map(l => clean(l.nm) + '. ' + clean(l.d)) : mix.locs.map(l => l[1])).join('\n'), {ratio: '3:2', file: pack ? pack.player?.map || 'map' : ''});
 
-  const left = [...(pack?.player?.heroes || [])], same = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase();
-  const match = p => { const i = left.findIndex(h => same(h.name, p.hero) || same(h.name, p.name)); return i < 0 ? null : left.splice(i, 1)[0] };
-  const pairs = (A?.players || []).map(p => [p, match(p)]);
-  if (left.length && left.length === pairs.filter(x => !x[1]).length) for (const x of pairs) x[1] ||= left.shift();
   /* цвет из анкеты; кому не выбрали, тому первый свободный */
   const free = COLORS.filter(c => !pairs.some(([p]) => p.color === c[0]));
   const hues = pairs.map(([p, h]) => COLORS.find(c => c[0] === p.color) || (h?.acc ? null : free.shift() || COLORS[0]));

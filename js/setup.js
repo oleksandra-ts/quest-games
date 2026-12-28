@@ -1,6 +1,6 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
 import {connect} from './api.js?v=20261227-1';
-import {build, readReply, isRussian} from './prompts.js?v=20261227-1';
+import {build, readReply, isRussian, gameNames} from './prompts.js?v=20261228-1';
 import {heroName, gameTitle} from './names.js?v=20261227-1';
 import {COLORS, LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261227-1';
 const $ = id => document.getElementById(id);
@@ -459,6 +459,7 @@ $('file').addEventListener('change', async () => {
   parts(); arts();
 });
 let bye = 0;
+const flat = n => Object.entries(n || {}).map(x => x.join()).sort().join(';'), sameNames = (a, b) => flat(a) === flat(b);
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
   if ($('go').disabled) return;
@@ -480,6 +481,9 @@ $('form').addEventListener('submit', async e => {
   try {
     say('mGo', 'Сохраняю…');
     if (made && src?.kit) own.en = remake().en;
+    /* имена героев из анкеты уходят в игру вместе с сохранением */
+    const heroes = (pack || src?.pack)?.player?.heroes, hn = heroes ? gameNames(forArt(brief), heroes) : {};
+    if (hn.names) { own.names = hn.names; if (pack) pack.player.names = hn.names }
     if (pack && !cur?.live) own.card = {...own.card, work: new Date().toISOString()};
     await author('form', {p_game, p_title, p_answers: toText(brief), p_welcome: cur?.live ? $('wel').value.trim() : null, p_art: own, p_brief: brief, p_sent: cur?.sent ?? null});
     cur ??= {id: p_game, title: p_title, live: false}; $('gid').readOnly = true;
@@ -500,5 +504,10 @@ $('form').addEventListener('submit', async e => {
     cur = games.find(g => g.id === p_game); own = structuredClone(cur.art || {}); pack = null; for (const id of ['file', 'pp', 'hp']) $(id).value = ''; say('mFile', '');
     parts(); linkBox(); soil(false); $('save').hidden = false; say('mGo', 'Сохранено', true); clearTimeout(bye); bye = setTimeout(() => { if (!dirty) { say('mGo', ''); $('save').hidden = true } }, 4000);
     if (was) loadArt(cur);
+    else if (cur?.live && (hn.old || hn.names && !sameNames(src?.pack?.player?.names, hn.names))) {
+      if (hn.names) await loadArt(cur);
+      const no = hn.old ? 'Сохранено, но в игре остались прежние имена героев: загрузи новый файл игры' : sameNames(src?.pack?.player?.names, hn.names) ? '' : 'Анкета сохранена, но новые имена не дошли до игры: обнови базу в Supabase или загрузи файл игры ещё раз';
+      if (no) { clearTimeout(bye); say('mGo', no, false) } else say('mGo', 'Сохранено, имена в игре обновлены', true);
+    }
   } catch (err) { say('mGo', text(err), false) } finally { $('go').disabled = false }
 });

@@ -1,8 +1,8 @@
 /* Общий движок игр. Имён, сюжета, улик и картинок здесь нет: они приходят из базы после пароля. */
-import {sound} from './sound.js?v=20261228-5';
-import {motion} from './motion.js?v=20261228-5';
+import {sound} from './sound.js?v=20261228-6';
+import {motion} from './motion.js?v=20261228-6';
 import {rename,fill} from './hero-names.js?v=20261228-1';
-import {battle,strip} from './battle.js?v=20261228-5';
+import {battle,strip} from './battle.js?v=20261228-6';
 const WORDS={gm:'Ведущий',panel:'Пульт ведущего',link:'Связь с ведущим',advice:'Советы ведущему',tok:'Снежинка',toks:'Снежинки',frozen:'Герой заморожен',thaw:'Попроси друга разморозить тебя'};
 export function startGame({pack,files,gameId,api,askHost,onLogout}){
 const S=(p,f='none',w=2)=>`<svg viewBox="0 0 24 24" fill="${f}" stroke="${f==='none'?'currentColor':'none'}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -112,10 +112,9 @@ function renderBattle(){
  if(!on){$('bStrip').innerHTML=strip({fight:x,foe:f,img,icons:IC});return}
  const h=H[st.hero],p=P(),sh=H_(),html=battle({fight:x,foe:f,img,icons:IC,words:W,stats:STATS.map((name,i)=>({name,icon:ic(SIC[i])})),
   team:team().map(id=>({name:H[id].name,acc:H[id].acc,art:art(id),fl:G.h[id].fl,me:id===st.hero})),
-  me:{name:h.name,acc:h.acc,acc2:h.acc2,art:art(st.hero),s:h.s,fl:sh.fl,frozen:froz(st.hero),stat:p.stat,bon:p.bon,bonuses:BON(h),last:p.last,out:p.last?outcome(p,h):null,rr:h.rr?sh.rr:0,used:sh.used,open:st.bsk??innerWidth>=1000,
-   ab:{icon:IC[h.ab[2]],name:h.ab[0],text:h.ab[1]},skills:[...h.skills,...extras()].map(s=>({icon:ic(s[0]),text:s[1]}))}});
- if(html!==bHtml){const at=document.activeElement,key=at&&box.contains(at)?Object.entries(at.dataset)[0]:null,pan=box.querySelector('.fpan')?.scrollTop||0;
-  bHtml=box.innerHTML=html;bHtml=html;box.querySelector('.fpan').scrollTop=pan;
+  me:{name:h.name,acc:h.acc,acc2:h.acc2,art:art(st.hero),s:h.s,fl:sh.fl,frozen:froz(st.hero),stat:p.stat,bon:p.bon,bonuses:BON(h),last:p.last,out:p.last?outcome(p,h):null,rr:h.rr?sh.rr:0,skills:skills(),flakes:courage(),power:power()}});
+ if(html!==bHtml){const at=document.activeElement,key=at&&box.contains(at)?Object.entries(at.dataset)[0]:null,pan=box.scrollTop;
+  bHtml=box.innerHTML=html;bHtml=html;box.scrollTop=pan;placeTip();
   if(key)[...box.querySelectorAll('button')].find(b=>b.dataset[key[0]]===key[1])?.focus({preventScroll:true})}
  if(!was){box.scrollTop=0;$('bTtl').focus({preventScroll:true})}}
 function bThrow(){P().last=1+Math.floor(Math.random()*6);render();mo.rollDie(true,$('bDie'),$('bOut'))}
@@ -154,16 +153,18 @@ function renderPick(){
 let skTip=null;
 function extras(){const x=[];const g=GIFTS[H_().gift];if(g)x.push([g[0],g[1]+': '+g[2],g[1].split(' ')[0],PL.giftLabel||'Подарок']);return x}
 /* подсказка встаёт справа от выбранного умения, по центру его иконки */
-function placeTip(){const t=document.querySelector('.tipc'),i=document.querySelector('.ski[aria-pressed=true] .skt');if(t&&i)t.style.top=i.getBoundingClientRect().top-t.parentElement.getBoundingClientRect().top+i.offsetHeight/2+'px'}
+function placeTip(){for(const t of document.querySelectorAll('.tipc')){const i=t.parentElement.querySelector('.ski[aria-pressed=true] .skt');if(i?.offsetParent)t.style.top=i.getBoundingClientRect().top-t.parentElement.getBoundingClientRect().top+i.offsetHeight/2+'px'}}
 addEventListener('resize',placeTip);
+/* блоки страницы героя, они же на экране битвы */
+function skills(){const all=[...H[st.hero].skills,...extras()];return `<div class="ovl L"><div class="lbl">Умения</div>${all.map((x,i)=>`<button class="ski${x[3]?' new':''}" data-sk="${i}" aria-pressed="${skTip===i}"><span class="flk skt">${ic(x[0])}</span><small>${x[2]}</small></button>`).join('')}${skTip!=null&&all[skTip]?`<div class="tipc glass">${all[skTip][3]?`<b style="color:var(--gold)">${all[skTip][3]}.</b> `:''}${all[skTip][1]}</div>`:''}</div>`}
+const courage=()=>`<div class="ovl R"><div class="lbl">Отвага</div>${flakes(H_())}</div>`;
+function power(){const h=H[st.hero],p=H_();return `<div class="pw"><div class="rune">${IC[h.ab[2]]}</div><div><b>${h.ab[0]} <em>· 1 раз за игру</em></b><small>${h.ab[1]}</small></div><button class="usedsm" data-used aria-pressed="${p.used}" aria-label="${p.used?'Сила использована':'Отметить, что сила использована'}" title="${p.used?'Сила использована':'Отметить, когда используешь'}">${p.used?'✓':''}</button></div>`}
 function renderHero(){
- const h=H[st.hero],p=H_(),ex=extras(),all=[...h.skills,...ex];
- const L=`<div class="ovl L"><div class="lbl">Умения</div>${all.map((x,i)=>`<button class="ski${x[3]?' new':''}" data-sk="${i}" aria-pressed="${skTip===i}"><span class="flk skt">${ic(x[0])}</span><small>${x[2]}</small></button>`).join('')}${skTip!=null&&all[skTip]?`<div class="tipc glass">${all[skTip][3]?`<b style="color:var(--gold)">${all[skTip][3]}.</b> `:''}${all[skTip][1]}</div>`:''}</div>`;
- const R=`<div class="ovl R"><div class="lbl">Отвага</div>${flakes(p)}</div>`;
- $('hOvl').innerHTML=L+R;placeTip();
+ const h=H[st.hero],p=H_();
+ $('hOvl').innerHTML=skills()+courage();placeTip();
  $('hPan').innerHTML=`${p.fl===0?`<div class="frz" role="status">${ic('flake')}<div><b>${froz(st.hero)}</b><small>${W.thaw}</small></div></div>`:''}<div class="hrow"><div class="nm">${whole(h)}</div><div class="tt">${h.title}</div></div>
  <div class="sbars">${h.s.map((v,i)=>`<div class="sb"><span class="gem">${ic(SIC[i])}</span><div><div class="sl"><span>${STATS[i]}</span><b>${v}</b></div><i style="--w:${v/3*100}%"></i></div></div>`).join('')}</div>
- <div class="pw"><div class="rune">${IC[h.ab[2]]}</div><div><b>${h.ab[0]} <em>· 1 раз за игру</em></b><small>${h.ab[1]}</small></div><button class="usedsm" data-used aria-pressed="${p.used}" aria-label="${p.used?'Сила использована':'Отметить, что сила использована'}" title="${p.used?'Сила использована':'Отметить, когда используешь'}">${p.used?'✓':''}</button></div>`;
+ ${power()}`;
 }
 let mapKey=null;
 function renderMap(){
@@ -398,7 +399,6 @@ document.addEventListener('click',e=>{
   else if(code.length<3)code+=k;
   renderKp();return}
 });
-$('battle').addEventListener('toggle',e=>{if(e.target.matches('[data-bsk]')&&e.target.isConnected&&e.target.open!==(st.bsk??innerWidth>=1000)){st.bsk=e.target.open;save();bHtml=''}},true);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('battle').hidden){st.bmin=true;render()}});
 /* модалка управления игрой на телефоне */
 function gPanel(on){if(document.body.classList.contains('gopen')===on)return;document.body.classList.toggle('gopen',on);const s=$('gSide');$('gFab').setAttribute('aria-expanded',on);

@@ -1,47 +1,59 @@
-/* Экран битвы. Рамка из кристаллов одинакова у всех противников: img/battle-frame-1.webp */
-#battle{--acc:#ff5d73;--acc2:#ff9a5a;position:fixed;inset:0;z-index:22;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;background:radial-gradient(90% 60% at 50% 0,#5a1230,transparent),radial-gradient(80% 50% at 50% 100%,#2b0d33,transparent),#090512;animation:fin .45s ease-out}
+/* Экран битвы повторяет страницу героя: умения слева, отвага справа, характеристики внизу, противник на месте героя.
+   --foe — свет противника: багровый, а у того, кого победить нельзя, ледяной. --acc остаётся цветом своего героя */
+#battle{--foe:#ff5d73;position:fixed;inset:0;z-index:22;overflow:hidden auto;overscroll-behavior:contain;background:#090512;animation:fin .45s ease-out}
+#battle:has(.calm){--foe:#4fd0ff;background:#050a18}
 #battle[hidden],#bStrip[hidden]{display:none}
 #battle button{color:#fff}
-body.fighting{overflow:hidden}body.fighting #fx{z-index:23;pointer-events:none;opacity:.55}
-.fcard{position:relative;flex:none;height:clamp(230px,41dvh,440px);overflow:hidden;background:#12060f}
-.fcard>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 16%;transition:filter .8s}
-.fcard::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(transparent 52%,#0b0412e6 88%)}
-.fcard::after{content:"";position:absolute;inset:-6px;z-index:2;border:52px solid transparent;border-image:url(../img/battle-frame-1.webp) 190 / 52px stretch;pointer-events:none}
-.fcard.won>img{filter:grayscale(.8) brightness(.5)}
-.fname{position:absolute;z-index:3;left:44px;right:44px;bottom:38px;text-align:center}
-.fname small{font-size:12.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#ffd0d0;text-shadow:0 1px 4px #000}
-.fname h2{margin:2px 0 0;font:700 clamp(28px,7.6vw,46px)/1.05 Philosopher,serif;color:#fff;text-shadow:0 2px 6px #000,0 0 22px var(--acc);text-wrap:balance;outline:0}
-.femb{position:absolute;left:50%;top:40%;translate:-50% -50%;width:min(34vw,15dvh,190px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;color:#ffd9d9;border:1px solid #ff9aa8;background:radial-gradient(circle,#7a1c38,#1a0716 74%);box-shadow:0 0 60px #ff5d7366}.femb svg{width:50%;height:50%}
-.fmin{position:absolute;z-index:4;top:calc(10px + env(safe-area-inset-top));right:12px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid #ffb3bd99;background:#1a0716e6;font:800 14px Nunito,sans-serif}
-.fpan{flex:1;display:grid;align-content:start;gap:12px;width:100%;max-width:560px;margin:0 auto;padding:4px 14px calc(18px + env(safe-area-inset-bottom))}
-.fscore{display:grid;gap:8px;text-align:center}.fscore p{margin:0;font-size:15px;color:#f0dbe4}.fscore p b{color:#fff}
-.fpips{display:flex;justify-content:center;gap:8px}
-.fpips i{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;border:1.5px solid #ffffff4d;background:#040a18b3;color:#ffffff40}
-.fpips svg{width:25px;height:25px}
+body.fighting{overflow:hidden}body.fighting #fx{z-index:23;pointer-events:none;opacity:.5}
+.bwrap{position:relative;isolation:isolate;min-height:100%;display:flex;flex-direction:column;padding:0 12px calc(12px + env(safe-area-inset-bottom));}
+.bwrap::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(70% 80% at 50% 30%,color-mix(in srgb,var(--foe) 20%,transparent),transparent),linear-gradient(color-mix(in srgb,var(--foe) 9%,#0a0514d9),#05030cf2)}
+.bbg{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;filter:blur(44px) brightness(.26) saturate(1.3);transform:scale(1.15)}
+.bwrap{overflow:hidden}
+.btop{position:relative;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 2px 0}
+.fmin{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid color-mix(in srgb,var(--foe) 60%,#fff);background:#0b0716e6;font:800 14px Nunito,sans-serif}
+.fteam{display:flex;gap:6px;min-width:0}
+.fteam>div{display:flex;align-items:center;gap:5px;height:38px;padding:0 9px 0 3px;border-radius:999px;background:#070b1cd9;border:1px solid color-mix(in srgb,var(--hc) 55%,transparent)}
+.fteam .ava{width:30px;height:30px;border-radius:50%;overflow:hidden;border:1.5px solid var(--hc)}
+#battle .fteam img,#bStrip .ava img{width:100%;height:100%;object-fit:cover;object-position:50% 22%}
+.fteam .n{display:flex;align-items:center;gap:2px;font:700 17px/1 Philosopher,serif;color:#fff}.fteam .n svg{flex:none;width:13px;height:13px;color:var(--cy)}
+.fteam b{display:none;font-size:13.5px;color:#fff}
+.fteam:has(>:nth-child(4)){gap:4px}.fteam:has(>:nth-child(4))>div{padding-right:6px;gap:3px}
+.fteam .ice{border-color:#cdf1ff}.fteam .ice .ava{filter:grayscale(.8) brightness(1.15);border-color:#cdf1ff}
+/* противник */
+.bart{position:relative;flex:1 0 auto;min-height:336px;margin:-54px -12px -26px;display:flex}
+.fcard{position:absolute;inset:0;overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 60px),transparent);mask-image:linear-gradient(#000 calc(100% - 60px),transparent)}
+.fcard>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 14%;transition:filter .8s}
+.fcard::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(#0a0514b3,transparent 22%,transparent 52%,#0a0514e0 86%)}
+.fcard::after{content:"";position:absolute;inset:-8px -14px;z-index:2;border:52px solid transparent;border-image:url(../img/battle-frame-1.webp) 190 / 52px stretch;pointer-events:none}
+.calm .fcard::after{filter:hue-rotate(225deg) saturate(.8) brightness(1.25)}
+.won .fcard>img{filter:grayscale(.8) brightness(.55)}
+.femb{position:absolute;left:50%;top:38%;translate:-50% -50%;width:min(36vw,18dvh,200px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;color:#fff;border:1px solid color-mix(in srgb,var(--foe) 60%,#fff);background:radial-gradient(circle,color-mix(in srgb,var(--foe) 45%,#0a0514),#0d0718 74%);box-shadow:0 0 60px color-mix(in srgb,var(--foe) 45%,transparent)}.femb svg{width:50%;height:50%}
+.fname{position:relative;z-index:3;align-self:flex-end;width:100%;padding:0 40px 40px;text-align:center;pointer-events:none}
+.fname small{font-size:12.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:color-mix(in srgb,var(--foe) 30%,#fff);text-shadow:0 1px 4px #000}
+.fname h2{margin:1px 0 8px;font:700 clamp(27px,7.4vw,44px)/1.05 Philosopher,serif;color:#fff;text-shadow:0 2px 6px #000,0 0 22px var(--foe);text-wrap:balance;outline:0}
+.fwin{margin:14px 0 0;font:700 46px/1 Philosopher,serif;color:#ffd36e;text-shadow:0 2px 6px #000,0 0 24px #ffb93d}
+.won .fname{padding-bottom:12vh}
+.fpips{display:flex;justify-content:center;gap:7px}
+.fpips i{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;border:1.5px solid #ffffff66;background:#040a18d9;color:#ffffff4d}
+.fpips svg{width:21px;height:21px}
 .fpips .on{border-color:#ffd36e;color:#ffd36e;background:#4a350f;box-shadow:inset 0 0 12px #ffd36e66,0 0 16px #ffd36e55}
 .fpips .pop{animation:fpop .7s cubic-bezier(.2,1.6,.4,1)}
-.fscore.won{gap:16px;padding-top:14px}.fscore.won p{font:700 44px/1 Philosopher,serif;color:#ffd36e;text-shadow:0 0 24px #ffb93d}
-.fteam{display:flex;justify-content:center;gap:6px 14px;flex-wrap:wrap}
-.fteam>div{display:flex;align-items:center;gap:7px;text-align:left;font-size:13px}.fteam b{display:block;line-height:1.1;color:#fff}
-#battle .ava{flex:none;width:32px;height:32px;border-radius:50%;overflow:hidden;border:2px solid var(--hc,var(--acc))}#battle .ava img,#bStrip .ava img{width:100%;height:100%;object-fit:cover;object-position:50% 22%}
-.fteam:has(>:nth-child(4)){display:grid;grid-template-columns:repeat(4,auto)}.fteam:has(>:nth-child(4))>div{flex-direction:column;gap:3px;text-align:center}.fteam:has(>:nth-child(4)) .n{justify-content:center}
-.fteam .n{display:flex;align-items:center;gap:3px;font:700 16px/1.1 Philosopher,serif;color:#fff}.fteam .n svg{width:14px;height:14px;color:var(--cy)}
-.fteam .ice .ava{filter:grayscale(.8) brightness(1.15);border-color:#cdf1ff}.fteam .ice .n{color:#cdf1ff}
-/* свой герой: его цвета, чтобы не путать с противником */
-.fme{display:grid;gap:10px;padding:12px;border-radius:22px;border:1px solid color-mix(in srgb,var(--acc) 55%,#ffffff40);background:linear-gradient(180deg,#0e1a3cf2,#081027f2);box-shadow:inset 0 0 18px -4px color-mix(in srgb,var(--acc) 70%,transparent)}
-.fme h3{display:flex;align-items:center;gap:9px;margin:0;font:700 21px/1.1 Philosopher,serif;color:#fff}.fme h3 small{margin-left:auto;font:700 14px Nunito,sans-serif;color:#d7e2fb;text-align:right}
-.fice{display:flex;align-items:center;gap:8px;margin:0;padding:8px 12px;border-radius:12px;background:#cdf1ff24;color:#e4f8ff;font-size:14.5px;font-weight:700}.fice svg{flex:none;width:18px;height:18px;color:var(--cy)}
-.fst{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.fst button,.fbo button,.fsk button{border:1.5px solid #ffffff38;background:#040a1899;border-radius:14px;font:800 14px Nunito,sans-serif}
-.fst button{min-height:66px;padding:6px 2px;display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;align-items:center;gap:2px 7px}
-.fst b{font:700 25px/1 Philosopher,serif}.fst span{grid-column:1/-1;font-size:13.5px}.fst svg{width:20px;height:20px;color:color-mix(in srgb,var(--acc) 55%,#fff)}
-#battle [aria-pressed=true]:is([data-st],[data-bon]){border-color:color-mix(in srgb,var(--acc) 60%,#fff);background:color-mix(in srgb,var(--acc) 34%,#081027);box-shadow:0 0 14px color-mix(in srgb,var(--acc) 45%,transparent)}
-.fbo{display:flex;flex-wrap:wrap;gap:8px}.fbo button{flex:1 1 auto;min-height:44px;padding:4px 10px;font-size:13.5px;line-height:1.2}.fbo [aria-pressed=true]::before{content:"✓ "}
-.fro{display:flex;align-items:center;gap:14px;min-height:62px}.fro .die{flex:none;width:58px!important;height:58px!important;font-size:32px!important;border-radius:16px!important;margin:0!important}
-.fout{display:grid;gap:2px}.fout b{font:700 20px/1.12 Philosopher,serif}.fout small{font-size:13.5px;color:#d7e2fb}.fout .ok{color:var(--ok)}.fout .pa{color:var(--pa)}.fout .fa{color:var(--fa)}
-.fgo{display:flex;gap:8px}.fgo .btn{flex:1 1 0;min-height:52px;padding:0 12px;font-size:17px}.fgo .ghost{font-size:15px}
-.fme details{border-top:1px solid #ffffff1f}.fme summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:800;cursor:pointer;list-style:none}.fme summary::-webkit-details-marker{display:none}.fme summary::after{content:"▾"}.fme [open] summary::after{rotate:180deg}
-.fsk{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #ffffff14}.fsk>svg{width:24px;height:24px;color:color-mix(in srgb,var(--acc) 55%,#fff)}.fsk p{margin:0;font-size:14.5px;line-height:1.35;color:#e6edfc}.fsk p b{color:#fff}.fsk button{min-height:44px;padding:0 12px}.fsk.off p{opacity:.6}
+/* умения и отвага: те же плитки, что на странице героя */
+#battle .ovl{top:calc(68px + env(safe-area-inset-top));z-index:4;gap:9px;width:auto}#battle .ovl.L{left:12px}#battle .ovl.R{right:12px}
+#battle .ovl .lbl{color:#fff;text-shadow:0 1px 4px #000,0 0 8px #000}
+#battle .ovl .flk{background:#0a1430e6}#battle .ski{gap:3px}
+/* панель героя и бросок */
+.bpan{position:relative;z-index:5;width:100%;margin:0 auto}
+.bme,.bdo{display:grid;gap:8px;min-width:0}
+.bpan .sbars{gap:7px}
+.bpan .sb{min-height:48px;padding:6px 8px 7px 6px;border:1.5px solid #ffffff2e;border-radius:14px;background:#040a1880;text-align:left}
+.bpan .sb[aria-pressed=true],.fbo [aria-pressed=true]{border-color:color-mix(in srgb,var(--acc) 55%,#fff);background:color-mix(in srgb,var(--acc) 32%,#081027);box-shadow:inset 0 0 14px color-mix(in srgb,var(--acc) 55%,transparent),0 0 14px -2px var(--acc)}
+.fbo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.fbo button{min-height:44px;padding:4px 6px;border:1.5px solid #ffffff2e;border-radius:14px;background:#040a1880;font:800 13px/1.15 Nunito,sans-serif;text-wrap:balance}
+.fro{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:72px}
+.fro .die{width:60px;height:60px;font-size:34px;border-radius:17px;margin:0}
+.fout{display:grid;gap:3px}.fout b{font:700 18px/1.1 Philosopher,serif}.fout small{font-size:13px;line-height:1.25;color:#d7e2fb}.fout .ok{color:var(--ok)}.fout .pa{color:var(--pa)}.fout .fa{color:var(--fa)}
+.fgo{display:grid;gap:6px}.fgo .btn{min-height:52px;padding:0 16px;font-size:17px}.fgo .btn+.btn,.fgo:has(.ghost) .btn{min-height:44px}.fgo .ghost{font-size:14px}
 /* свёрнутая битва */
 #bStrip{--acc:#ff5d73;position:sticky;top:76px;z-index:8;max-width:1180px;margin:0 auto;padding:0 16px 10px}
 #bStrip button{width:100%;display:flex;align-items:center;gap:12px;padding:7px 14px 7px 8px;min-height:58px;color:#fff;text-align:left;border-radius:18px;border:1px solid #ff8f9f;background:linear-gradient(100deg,#5a1230f7,#1a0716f7);box-shadow:0 8px 24px #0009}
@@ -50,26 +62,37 @@ body.fighting{overflow:hidden}body.fighting #fx{z-index:23;pointer-events:none;o
 /* пульт */
 .fgt .fshow .btn{min-height:46px;font-size:15.5px;padding:0 18px}.fgt .fshow p{flex-basis:100%;margin:0;font-size:14px;color:#c6d2f2}
 #battle.hurt .fcard>img,#battle.hurt .femb{animation:fhurt .55s}
-@media(max-width:380px){.fbo button{padding:4px 7px;font-size:12.5px}.fst span{font-size:12.5px}}
-@media(min-width:760px) and (min-aspect-ratio:1/1){
- #battle{flex-direction:row;justify-content:center;align-items:center;gap:clamp(18px,3vw,48px);padding:20px 24px}
- .fcard{height:min(calc(100dvh - 40px),900px);aspect-ratio:2/3;max-width:46vw;border-radius:10px;align-self:center}
- .fcard::after{border-width:72px;border-image-width:72px}.fname{bottom:62px;left:58px;right:58px}.femb{width:42%}
- .fpan{flex:0 1 480px;margin:0;padding:0;max-height:calc(100dvh - 40px);overflow-y:auto}.fmin{position:fixed;top:20px;right:24px}
+@media(max-width:480px){.bpan .sb{grid-template-columns:minmax(0,1fr);padding-left:8px}.bpan .gem{display:none}.bpan .sb span{font-size:10.5px}}
+@media(max-width:375px){.bpan .sb span{font-size:9.2px;letter-spacing:0}.bpan .sb{padding:6px 7px}.bpan .sb b{font-size:17px}.fmin{padding:0 11px}.fbo button{font-size:12px}.fro{gap:9px}.fro .die{width:52px;height:52px}.fgo .btn{padding:0 12px;font-size:16px}}
+@media(max-aspect-ratio:1/1) and (min-height:760px){.bpan .pw small{-webkit-line-clamp:2}}
+/* низкий телефон: ещё компактнее, прокрутка только если совсем не помещается */
+@media(max-aspect-ratio:1/1) and (max-height:700px){.bart{min-height:300px}#battle .ovl{top:60px;gap:6px}#battle .ovl .lbl{display:none}.fname{padding-bottom:34px}.fpips i{width:30px;height:30px;border-radius:10px}.fpips svg{width:17px;height:17px}}
+/* планшет вертикально */
+@media(max-aspect-ratio:1/1) and (min-width:600px){.fcard::after{border-width:84px;border-image-width:84px}.bpan{width:min(680px,100%);margin-bottom:20px}#battle .ovl{top:96px}#battle .ovl.L{left:34px}#battle .ovl.R{right:34px}.fcard>img{object-position:50% 8%}}
+/* компьютер: противник в раме по центру, колонки по бокам, как у героя */
+@media(min-aspect-ratio:1001/1000){
+ .bwrap{height:100%;min-height:560px;padding:0 24px 22px}
+ .bart{align-self:center;min-height:0;flex:1 1 0;width:min(620px,calc(100vw - 460px));margin:-44px 0 14px}
+ .fcard{border-radius:12px;-webkit-mask-image:none;mask-image:none;box-shadow:0 0 70px color-mix(in srgb,var(--foe) 35%,transparent)}
+ .fcard::after{inset:-4px;border-width:70px;border-image-width:70px}
+ .fname{padding-bottom:54px}
+ #battle .ovl{top:50px;width:96px;gap:12px}#battle .ovl.L{left:-122px}#battle .ovl.R{right:-122px}
+ .fteam{flex-direction:column}.fteam>div{padding-right:14px;gap:8px}.fteam b{display:block}.fteam .n{margin-left:auto}.btop{height:54px;align-items:flex-start}
+ .bpan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 28px!important;width:min(1080px,100%);padding:16px 20px!important;align-items:center}
+ .bpan .pw small{-webkit-line-clamp:2}.bpan .sb span{font-size:11.5px}
+ .won .bart{margin-bottom:24px;flex-basis:80vh}
 }
-@media(min-width:760px) and (min-aspect-ratio:1/1) and (max-width:1180px){.fpan{padding-top:56px}}
-@media(max-height:480px) and (min-width:760px){.fcard::after{border-width:44px;border-image-width:44px}.fname{bottom:30px;left:30px;right:30px}.fname h2{font-size:24px}}
-@media(max-width:900px) and (max-aspect-ratio:1/1) and (min-width:600px){.fcard{height:52dvh}.fcard::after{border-width:80px;border-image-width:80px}.fname{bottom:64px}}
+@media(min-aspect-ratio:1001/1000) and (max-width:1339px){.fteam b{display:none}.fteam>div{padding-right:9px;gap:5px}}
+@media(min-aspect-ratio:1001/1000) and (max-width:1000px){.bpan{gap:12px 16px!important}.bpan .sb{grid-template-columns:minmax(0,1fr);padding-left:9px}.bpan .gem{display:none}}
+/* телефон боком: противник слева, панель справа */
+@media(min-aspect-ratio:1001/1000) and (max-height:540px){
+ .bwrap{display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);gap:0 14px;align-items:center;height:auto;min-height:100%;padding:0 14px 0 0}
+ .fteam{flex-direction:row}.fteam b{display:none}.btop{grid-area:1/2;align-self:start}.bart{grid-area:1/1/3/2;width:100%;height:100dvh;margin:0;align-self:start;position:sticky;top:0}.bpan{grid-area:2/2;grid-template-columns:minmax(0,1fr);padding:10px 12px!important;gap:8px!important;margin:8px 0}
+ .fcard{border-radius:0}.fcard::after{border-width:44px;border-image-width:44px}.fname{padding-bottom:26px}.fname h2{font-size:25px}.fpips i{width:30px;height:30px}
+ #battle .ovl{top:20px;width:auto;gap:6px}#battle .ovl .lbl{display:none}#battle .ovl.L{left:14px}#battle .ovl.R{right:14px}#battle .ski .skt,#battle .ovl.R .flk{width:46px;height:46px}
+ .won.bwrap{display:block;padding:0}.won .bart{width:100%}.won .btop{position:absolute;right:14px;left:14px}
+}
 @keyframes fin{from{opacity:0;transform:scale(1.06)}}
 @keyframes fpop{0%{transform:scale(.3) rotate(-30deg)}60%{transform:scale(1.25)}100%{transform:none}}
 @keyframes fhurt{20%{transform:translateX(-12px);filter:brightness(2.1)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}100%{transform:none;filter:none}}
 @media(prefers-reduced-motion:reduce){#battle,#battle.hurt .fcard>img,#battle.hurt .femb,.fpips .pop{animation:none}}
-/* низ рамки мягко уходит в фон; на низком телефоне картинка меньше, чтобы кубик был ближе */
-@media(max-aspect-ratio:1/1){.fcard{-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}.fcard.won{height:62dvh}}
-@media(max-aspect-ratio:1/1) and (max-height:700px){.fcard:not(.won){height:210px}.fcard::after{border-width:40px;border-image-width:40px}.fname{bottom:26px}}
-/* кого нельзя победить, с тем надо поговорить: холодный лёд вместо багрового */
-.fcard.calm::after{filter:hue-rotate(225deg) saturate(.8) brightness(1.25)}
-.fcard.calm .fname small{color:#cdeeff}.fcard.calm h2{text-shadow:0 2px 6px #000,0 0 22px #4fd0ff}
-.fcard.calm .femb{color:#e4f8ff;border-color:#9adfff;background:radial-gradient(circle,#1c4a7a,#071226 74%);box-shadow:0 0 60px #4fd0ff66}
-#battle:has(.calm){background:radial-gradient(90% 60% at 50% 0,#123f6b,transparent),radial-gradient(80% 50% at 50% 100%,#12204d,transparent),#050a18}
-#battle:has(.calm) .fmin{border-color:#9adfff99;background:#071226e6}

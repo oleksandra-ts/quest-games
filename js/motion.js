@@ -1,6 +1,6 @@
 /* Движение и звук в игре. render() запоминает, как всё было, рисует заново и оживляет только то, что изменилось.
    Содержания игры здесь нет. Всё, что нужно от игры, приходит в g: g.st, g.G, g.LOCS, g.CLUES, g.skTip всегда свежие. */
-import {sound} from './sound.js?v=20261228-5';
+import {sound} from './sound.js?v=20261228-6';
 export function motion(g){
 const {$,ic,P,TABS,ORDER,reduce,renderBase,burst,fly,ownPage}=g;
 const OUT='cubic-bezier(.23,1,.32,1)',IO='cubic-bezier(.77,0,.175,1)';
@@ -31,7 +31,7 @@ function flakeBack(el){if(!el)return;pop(el,{duration:460});if(reduce||!el.class
  const d=ghost(`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:${R};border:2px solid #bff0ff`);
  d.animate([{scale:.9,opacity:.9},{scale:1.9,opacity:0}],{duration:560,easing:OUT,fill:'forwards'}).finished.then(()=>d.remove(),()=>d.remove())}
 function flakeMoves(a,b){
- if(!$('battle').hidden){const e=$('battle').querySelector('.fteam .me .n svg');b<a?shatter(e):flakeBack(e);return}   /* во время битвы снежинки видны на её экране */
+ if(!$('battle').hidden){const f=$('battle').querySelectorAll('.ovl.R .flk');for(let k=Math.min(a,b);k<Math.max(a,b);k++)b<a?shatter(f[k]):flakeBack(f[k]);return}   /* во время битвы снежинки видны на её экране */
  const mini=[...$('mini').children],big=g.st.tab==='hero'?[...document.querySelectorAll('.ovl.R .flk')]:[];
  if(b<a)for(let k=b;k<a;k++){shatter(big[k]);shatter(mini[k])}
  else for(let k=a;k<b;k++){flakeBack(big[k]);flakeBack(mini[k])}

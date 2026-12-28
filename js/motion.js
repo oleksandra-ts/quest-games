@@ -86,11 +86,12 @@ function travel(a,b){
  pop(pin.querySelector('.pc'),{delay:D*.86,duration:460});const l=pin.querySelector('.pl');an(l,[{opacity:0,translate:'0 -6px'},{opacity:1,translate:'0'}],{delay:D*.98,duration:260});
  setTimeout(()=>pin.isConnected&&spark(pin,20),D*.9);
 }
-/* новая улика: ледяная карточка трескается и переворачивается */
+/* новая улика: ледяная карточка трескается и переворачивается. Улика с частью находки сначала читается,
+   а сама часть встаёт на свою страничку, когда карточку закроют (covered в game.js) */
 function reveal(i){
  if(revRun){if(!revQ.includes(i)&&revRun.i!==i)revQ.push(i);return}
  const c=g.CLUES[i],m=$('rev'),no=String(i+1).padStart(2,'0'),back=document.activeElement;
- m.innerHTML=`<div class="rv"><div class="rvf rvb glass" aria-hidden="true"><div class="big">${ic('flake')}<span>Улика ${no}</span></div><i class="ice"></i></div><div class="rvf rvt glass"><small>Новая улика · ${no}</small><h3 id="revT">${c.t}</h3><p>${c.x}</p><button class="btn" id="revOk">Понятно</button></div></div>`;
+ m.innerHTML=`<div class="rv"><div class="rvf rvb glass" aria-hidden="true"><div class="big">${ic('flake')}<span>Улика ${no}</span></div><i class="ice"></i></div><div class="rvf rvt glass"><small>Новая улика · ${no}</small><h3 id="revT">${c.t}</h3><p>${c.x}</p><button class="btn" id="revOk">${ownPage(i)?'Показать часть':'Понятно'}</button></div></div>`;
  m.hidden=false;const ck=jag('50%','44%','%'),rv=m.firstElementChild,run=revRun={i,back,an:[],done:false};
  const ding=run.ding=()=>{if(!run.rang){run.rang=true;snd('magic')}};
  rv.style.transform='rotateY(180deg)';$('revOk').focus({preventScroll:true});
@@ -105,11 +106,11 @@ function reveal(i){
 function revTap(e){const run=revRun;if(!run||run.closing)return;
  if(!run.done&&!e.key){run.done=true;run.an.forEach(a=>a.finish());run.ding();return}   /* касание досматривает до конца */
  if(e.key||e.target===$('rev')||e.target.closest('#revOk'))revClose()}
-async function revClose(){const run=revRun,m=$('rev'),rv=m.firstElementChild,t=tabBtn('clues');run.closing=true;snd('pocket');
+async function revClose(){const run=revRun,m=$('rev'),rv=m.firstElementChild,tab=ownPage(run.i)?'relic':'clues',t=tabBtn(tab);run.closing=true;snd('pocket');
  if(!reduce&&rv){const r=rv.getBoundingClientRect(),q=t?.getBoundingClientRect(),dx=q?q.left+q.width/2-r.left-r.width/2:0,dy=q?q.top+q.height/2-r.top-r.height/2:40;
   m.animate([{backgroundColor:'#020611b0'},{backgroundColor:'#02061100'}],{duration:320,fill:'forwards'});
   await Promise.all([an(rv,[{translate:'0 0',scale:1},{translate:`${dx}px ${dy}px`,scale:.12}],{duration:380,easing:'cubic-bezier(.5,0,.2,1)',fill:'forwards'}).finished,an(rv,[{opacity:1},{opacity:1,offset:.6},{opacity:0}],{duration:380,easing:'linear',fill:'forwards'}).finished]).catch(()=>{})}
- m.getAnimations().forEach(a=>a.cancel());m.hidden=true;m.innerHTML='';revRun=null;nudge('clues');run.back?.isConnected&&run.back.focus({preventScroll:true});
+ m.getAnimations().forEach(a=>a.cancel());m.hidden=true;m.innerHTML='';revRun=null;nudge(tab);run.back?.isConnected&&run.back.focus({preventScroll:true});
  if(revQ.length)reveal(revQ.shift())}
 $('rev').addEventListener('click',revTap);
 addEventListener('keydown',e=>{if(!revRun)return;if(e.key==='Escape')revTap(e);if(e.key==='Tab'){e.preventDefault();$('revOk')?.focus()}});
@@ -139,7 +140,7 @@ function render(){
  if(b.used[b.hero]&&!a.used[b.hero])pop(document.querySelector('.usedsm'),{duration:260});
  if(b.gift&&b.gift!==a.gift){snd('gift');const s=document.querySelector('.ski.new .skt');if(s){pop(s,{duration:520});if(s.offsetParent)spark(s,26)}else nudge('hero')}
  if(b.open!==a.open&&b.open!=null&&b.tab==='clues'){const c=document.querySelectorAll('.cr')[b.open]?.querySelector('p');an(c,reduce?[{opacity:0},{opacity:1}]:[{opacity:0,translate:'0 -6px'},{opacity:1,translate:'0'}],{duration:220})}
- for(const i of b.cl)if(!a.cl.includes(i)&&!ownPage(i))reveal(i);
+ for(const i of b.cl)if(!a.cl.includes(i))reveal(i);
 }
 /* вход в игру за героя: редкий момент, поэтому можно чуть длиннее */
 function enter(){snd('magic');if(reduce)return;const h=g.st.tab==='hero';if(!h){an($('v-'+g.st.tab),[{opacity:0},{opacity:1}],{duration:300});return}

@@ -1,6 +1,6 @@
 /* Общий движок игр. Имён, сюжета, улик и картинок здесь нет: они приходят из базы после пароля. */
 import {sound} from './sound.js?v=20261228-7';
-import {motion} from './motion.js?v=20261228-7';
+import {motion} from './motion.js?v=20261228-9';
 import {rename,fill} from './hero-names.js?v=20261228-1';
 import {battle,strip} from './battle.js?v=20261228-9';
 const WORDS={gm:'Ведущий',panel:'Пульт ведущего',link:'Связь с ведущим',advice:'Советы ведущему',tok:'Снежинка',toks:'Снежинки',frozen:'Герой заморожен',thaw:'Попроси друга разморозить тебя'};
@@ -201,7 +201,7 @@ let relT=[];const coming=new Set();
 const later=(f,ms)=>relT.push(setTimeout(f,ms));
 /* волшебство ждёт, пока открыта карточка улики или битва: под ними его не увидят */
 const covered=()=>!$('rev').hidden||!$('battle').hidden;
-const seenBy=(f,ms)=>later(function go(){covered()?later(go,400):f()},ms);
+const seenBy=(f,ms)=>later(function go(){covered()?later(go,150):f()},ms);
 function renderRelic(){
  const box=$('relic'),have=parts(),done=made();
  if(!box.firstChild)box.innerHTML=`<div class="rel glass orn"><div class="rst"><i class="aura"></i><i class="wave"></i><i class="wave"></i><i class="wave"></i><button class="rbt" data-ring aria-label="${RL.nm}">${RL.svg}</button></div><p class="rtx" role="status"></p></div><ul class="rls glass"></ul>`;

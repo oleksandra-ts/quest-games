@@ -77,7 +77,7 @@ sync();
 const num=(x,d,lo,hi)=>Number.isInteger(x)&&x>=lo&&x<=hi?x:d;
 /* свои изменения видны сразу, на сервер уходят по порядку */
 const link=api.link(pack.ver,{host:!!HOST,
- onState(d){const mine=G.seen,old=G;G=structuredClone(d.state);if(HOST&&!G.seen)G.seen=mine;if(!HOST){SRC.locs=d.locs;SRC.clues=d.clues;SRC.gifts=d.gifts;SRC.foes=foeOf(d)}else if(old.fight&&!G.fight&&d.fights!==true)G.fight=old.fight;sync();news(old);render()},
+ onState(d){if(d.state.run&&d.state.run!==st.run){location.reload();return}const mine=G.seen,old=G;G=structuredClone(d.state);if(HOST&&!G.seen)G.seen=mine;if(!HOST){SRC.locs=d.locs;SRC.clues=d.clues;SRC.gifts=d.gifts;SRC.foes=foeOf(d)}else if(old.fight&&!G.fight&&d.fights!==true)G.fight=old.fight;sync();news(old);render()},
  onOnline(v){if(online!==v){online=v;netLabel()}},onLogout});
 function setLoc(at,reset){gSel=null;if(G.fight&&at!==G.at)setFight(null);G.at=at;G.max=reset?at:Math.max(G.max,at);link.host({loc:{at:G.at,max:G.max}})}
 function setHero(id,patch){Object.assign(G.h[id],patch);st.gm?link.host({h:{[id]:patch}}):link.player(id,patch)}
@@ -452,7 +452,10 @@ function clean(){
   p.view=p.view==null?null:num(p.view,null,0,LOCS.length-1);p.stat=num(p.stat,1,0,2);p.last=p.last==null?null:num(p.last,null,1,6);p.open=p.open==null?null:num(p.open,null,0,CLUES.length-1);
   p.bon=Array.isArray(p.bon)?p.bon.filter(b=>['h','u','d'].includes(b)):[]}
 }
-const start=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.p)st=Object.assign(fresh(),s)}catch(e){}if(!st.p||typeof st.p!=='object')st.p={};clean();fromHash();setHash();news();render()};
+const start=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.p)st=Object.assign(fresh(),s)}catch(e){}if(!st.p||typeof st.p!=='object')st.p={};
+ /* автор начал игру заново: выбранный герой и отметки ведущего остались от прошлой */
+ if(G.run&&st.run!==G.run){st=Object.assign(fresh(),{run:G.run});if(location.hash!=='#gm')history.replaceState(null,'',location.pathname+location.search)}
+ clean();fromHash();setHash();news();render()};
 if(innerWidth<980)document.querySelectorAll('.gside details').forEach((d,i)=>{if(i!==1)d.open=false});
 document.title=PL.title;$('gTitle').textContent=W.panel;$('gSub').textContent=PL.title;$('toGm').textContent=W.panel;$('hWho').textContent=W.advice;$('kpBy').textContent=W.gm+' называет три цифры';
 if(HOST){$('gResetNote').innerHTML=HOST.resetNote;}

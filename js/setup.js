@@ -5,7 +5,7 @@ import {heroName, gameTitle} from './names.js?v=20261228-1';
 import {COLORS, LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261227-1';
 const $ = id => document.getElementById(id);
 const ERR = {brief_changed: 'Клиент только что прислал ответы. Вернись к списку и открой игру ещё раз, чтобы их не затереть', bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
-const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
+const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? games.length ? 'База старой версии: выполни в Supabase новый текст установки' : 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
 const say = (id, t, ok) => { $(id).textContent = t; $(id).className = 'msg ' + (ok === true ? 'ok' : ok === false ? 'fa' : '') };
 let db, pack = null, games = [], cur = null, dirty = false, tab = 'main', added = [], removed = [], seen = false, only = 'all', view = 'tiles';
 try { if (localStorage.getItem('quest-view') === 'table') view = 'table' } catch {}
@@ -31,7 +31,7 @@ async function copy(btn, value) {
   use.setAttribute('href', '#i-check'); if (t) t.textContent = 'Скопировано';
   clearTimeout(btn.timer); btn.timer = setTimeout(() => { use.setAttribute('href', '#i-copy'); if (t) t.textContent = btn.was }, 1800);
 }
-const link = id => new URL('./?g=' + id, location.href).href, day = d => new Date(d).toLocaleDateString('ru', {day: 'numeric', month: 'long', year: 'numeric'});
+const link = id => new URL('./?g=' + id, location.href).href, day = d => new Date(d).toLocaleDateString('ru', {day: 'numeric', month: 'long', year: 'numeric'}), when = d => new Date(d).toLocaleString('ru', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});
 const briefOf = g => g?.brief ? tidy(g.brief) : g?.answers ? fromText(g.answers) || {...blank(), rest: g.answers} : blank();
 
 const row = (name, body, ...acts) => { const r = el('div', 'row', ''), a = el('div', 'acts', ''); a.append(...acts); r.append(el('dt', '', name), body, a); return r };
@@ -44,16 +44,27 @@ function status(g) {
   const [cls, pic, t] = isDone(g) ? ['done', 'star', 'Сыграна'] : g.closed ? ['shut', 'lock', 'Доступ закрыт'] : isWork(g) ? ['work', 'pen', 'В работе'] : g.live ? ['live', 'check', 'Можно играть'] : g.sent ? ['sent', 'text', 'Ответы пришли'] : g.link ? ['', 'text', 'Ждём ответы'] : ['', 'pen', 'Черновик'];
   const chip = el('span', 'chip ' + cls, ''); chip.append(icon(pic), t); return chip;
 }
+/* уведомление поверх страницы: видно, где бы ни нажали кнопку */
+function toast(title, body) {
+  const t = $('toast'); clearTimeout(t.timer);
+  t.replaceChildren(icon('check'), el('p', '', ''), button('ico', 'x', 'Закрыть уведомление', () => { t.hidden = true }, true));
+  t.querySelector('p').append(el('b', '', title), body); t.hidden = false; t.timer = setTimeout(() => { t.hidden = true }, 12000);
+}
+/* игра с начала: ход стирается, открытые телефоны и пульт переходят к началу сами */
+async function restart(g, title) {
+  const d = await author('reset', {p_game: g.id}); Object.assign(g, {run: d.run, step: 1, found: 0});
+  if (g === cur) access(); toast(title, 'Игра сброшена к началу. Картинки, пароли и анкета на месте.');
+}
 /* отметка автора сохраняется сразу и не трогает несохранённые правки на странице */
 function stage() {
   $('stage').hidden = !cur?.id; if (!cur?.id) return;
-  const now = () => new Date().toISOString(), press = (label, make) => el('button', 'btn sm', label, async e => {
+  const now = () => new Date().toISOString(), press = (label, make, anew) => el('button', 'btn sm', label, async e => {
     const g = cur, set = make(), mark = a => ({...a, card: {...a?.card, ...set}}); for (const b of $('stage').querySelectorAll('button')) b.disabled = true; say('mStage', '');
-    try { await author('form', {p_game: g.id, p_title: g.title, p_answers: g.answers || '', p_welcome: null, p_art: mark(g.art), p_brief: null, p_sent: null}); g.art = mark(g.art); if (g === cur) own = mark(own); draw() } catch (e) { say('mStage', text(e), false) }
+    try { if (anew) await restart(g, `«${g.title}»: можно играть`); await author('form', {p_game: g.id, p_title: g.title, p_answers: g.answers || '', p_welcome: null, p_art: mark(g.art), p_brief: null, p_sent: null}); g.art = mark(g.art); if (g === cur) own = mark(own); draw() } catch (e) { say('mStage', text(e), false) }
     if (g === cur) { stage(); $('stage').querySelector('button')?.focus({preventScroll: true}) }
   });
-  const back = press('Вернуть в работу', () => ({work: now(), done: ''})), ready = press('Можно играть', () => ({work: '', done: ''})); ready.prepend(icon('check'));
-  $('stage').replaceChildren(status(cur), ...isDone(cur) ? [press('Вернуть в игру', () => ({done: ''}))]
+  const back = press('Вернуть в работу', () => ({work: now(), done: ''})), ready = press('Можно играть', () => ({work: '', done: ''}), true); ready.prepend(icon('check'));
+  $('stage').replaceChildren(status(cur), ...isDone(cur) ? [press('Вернуть в игру', () => ({done: ''}), true)]
     : cur.live ? isWork(cur) ? [ready] : [back, press('Отметить сыгранной', () => ({done: now()}))]
     : [isWork(cur) ? press('Снять «В работе»', () => ({work: ''})) : press('Взять в работу', () => ({work: now()}))]);
 }
@@ -83,8 +94,16 @@ function access() {
   const url = link(g.id), a = el('a', '', url.replace(/^https?:\/\//, '')), dd = el('dd', '', ''), none = 'pp' in g ? 'Ещё не сохранён. Впиши его ниже, в «Сменить пароли»' : 'Сначала обнови базу в Supabase';
   a.href = url; a.target = '_blank'; a.rel = 'noopener'; dd.append(a);
   const go = row('Проверить игру', el('dd', 'sub', 'Откроется копия, ход игры не изменится'), ...[['host', 'Ведущим'], ['player', 'Игроком']].map(([r, t]) => el('button', 'btn sm', t, e => check(e.currentTarget, g, r)))); go.classList.add('try');
-  $('play').replaceChildren(row('Ссылка', dd, button('ico', 'copy', 'Скопировать ссылку', e => copy(e.currentTarget, url), true)), secret('Пароль игроков', g.pp, none), secret('Пароль ведущего', g.hp, none), go, ...'plays' in g ? [row('Сыграли', el('dd', 'sub', g.plays ? `${times(g.plays)}, последний ${day(g.played)}` : 'Пока ни разу'))] : []);
+  $('play').replaceChildren(row('Ссылка', dd, button('ico', 'copy', 'Скопировать ссылку', e => copy(e.currentTarget, url), true)), secret('Пароль игроков', g.pp, none), secret('Пароль ведущего', g.hp, none), go, ...'plays' in g ? [row('Сыграли', el('dd', 'sub', g.plays ? `${times(g.plays)}, последний ${day(g.played)}` : 'Пока ни разу'))] : [], ...'step' in g ? [row('Ход игры', el('dd', 'sub', `Открыто мест: ${g.step}, найдено улик: ${g.found}${g.run ? `. Сброс: ${when(g.run)}` : ''}`), wipe(g))] : []);
   $('give').hidden = !g.pp || g.closed;
+}
+/* первое нажатие переспрашивает: идущую игру сброс прервёт */
+function wipe(g) {
+  const b = el('button', 'btn sm', 'Сбросить игру', async () => {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.classList.add('bad'); b.textContent = 'Точно сбросить?'; setTimeout(() => { delete b.dataset.sure; b.classList.remove('bad'); b.textContent = 'Сбросить игру' }, 4000); return }
+    b.disabled = true; say('mPlay', '');
+    try { await restart(g, `«${g.title}»`); $('play').querySelector('.row:last-child .btn')?.focus({preventScroll: true}) } catch (e) { say('mPlay', text(e), false) } finally { b.disabled = false }
+  }); return b;
 }
 $('give').addEventListener('click', () => copy($('give'), `${cur.title}\n${link(cur.id)}\nПароль: ${cur.pp}`));
 /* первое нажатие раскрывает вопрос, второе удаляет */

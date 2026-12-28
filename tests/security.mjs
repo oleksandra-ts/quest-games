@@ -133,6 +133,15 @@ await test('закрытая игра никого не пускает, неве
   await ok('quest_author_close', {p_key, p_game: 'two', p_closed: true}); await no('quest_load', {p_token: H2}, /no_session/);
   assert.equal((await login('two', 'жираф-в-лифте-44')).error, 'closed'); assert.equal((await login('two', 'не-тот-пароль')).error, 'bad'); assert.equal(await ok('quest_hello', {p_game: 'two'}), null);
   await ok('quest_author_close', {p_key, p_game: 'two', p_closed: false}); assert.equal((await login('two', 'жираф-в-лифте-44')).role, 'host') });
+await test('сброс начинает игру заново и не трогает остальное', async () => {
+  await no('quest_author_reset', {p_key: H1, p_game: 'one'}, /bad_author_key/); await no('quest_author_reset', {p_key, p_game: 'nope'}, /need_pack/);
+  const row = async () => (await pool.query("select player, host, player_hash, host_hash, player_box, plays from quest.games where id = 'one'")).rows[0], kept = await row();
+  await pool.query(`update quest.games set state = state || '{"at":1,"max":1,"cl":[0],"seen":["0-1"],"fight":{"k":"x","h":1,"r":1}}' where id = 'one'`);
+  const {run} = await ok('quest_author_reset', {p_key, p_game: 'one'}), st = (await ok('quest_state', {p_token: H1, p_ver: 0})).state;
+  assert.deepEqual([st.at, st.max, st.cl, st.seen, st.fight, st.run], [0, 0, [], undefined, undefined, run]); assert.deepEqual(await row(), kept);
+  assert.equal((await pool.query("select count(*)::int n from quest.games where test_of = 'one'")).rows[0].n, 0);
+  assert.equal((await ok('quest_host_set', {p_token: H1, p_patch: {loc: {at: 1, max: 1}}})).state.run, run);
+  const g = (await ok('quest_author_list', {p_key})).find(g => g.id === 'one'); assert.deepEqual([g.step, g.found, g.run], [2, 0, run]) });
 await test('перебор кодов улик останавливается', async () => {
   const t = (await login('one', 'выдра на самокате 5')).token; let last;
   for (let i = 0; i < 26; i++) last = await ok('quest_code', {p_token: t, p_code: String(900 + i)}); assert.equal(last.error, 'wait');

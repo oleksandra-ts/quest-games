@@ -1,5 +1,6 @@
 /* Общий движок игр. Имён, сюжета, улик и картинок здесь нет: они приходят из базы после пароля. */
-import {sound} from './sound.js?v=20261227-2';
+import {sound} from './sound.js?v=20261228-1';
+import {motion} from './motion.js?v=20261228-1';
 const WORDS={gm:'Ведущий',panel:'Пульт ведущего',link:'Связь с ведущим',advice:'Советы ведущему',tok:'Снежинка',toks:'Снежинки',frozen:'Герой заморожен',thaw:'Попроси друга разморозить тебя'};
 export function startGame({pack,files,gameId,api,askHost,onLogout}){
 const S=(p,f='none',w=2)=>`<svg viewBox="0 0 24 24" fill="${f}" stroke="${f==='none'?'currentColor':'none'}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -68,7 +69,7 @@ sync();
 const num=(x,d,lo,hi)=>Number.isInteger(x)&&x>=lo&&x<=hi?x:d;
 /* свои изменения видны сразу, на сервер уходят по порядку */
 const link=api.link(pack.ver,{host:!!HOST,
- onState(d){const was=G.at,mine=G.seen,old=G;G=structuredClone(d.state);if(HOST&&!G.seen)G.seen=mine;if(!HOST){SRC.locs=d.locs;SRC.clues=d.clues;SRC.gifts=d.gifts}sync();if(G.at!==was&&!st.gm)burst();news(old);render()},
+ onState(d){const mine=G.seen;G=structuredClone(d.state);if(HOST&&!G.seen)G.seen=mine;if(!HOST){SRC.locs=d.locs;SRC.clues=d.clues;SRC.gifts=d.gifts}sync();news();render()},
  onOnline(v){if(online!==v){online=v;netLabel()}},onLogout});
 function setLoc(at,reset){gSel=null;G.at=at;G.max=reset?at:Math.max(G.max,at);link.host({loc:{at:G.at,max:G.max}})}
 function setHero(id,patch){Object.assign(G.h[id],patch);st.gm?link.host({h:{[id]:patch}}):link.player(id,patch)}
@@ -81,14 +82,11 @@ const parts=()=>RL.parts.map((p,i)=>i).filter(i=>G.cl.includes(RL.parts[i].c));
 function setMade(on){if(on){const cl=[...new Set([...G.cl,...RL.parts.map(p=>p.c)])];if(cl.length>G.cl.length)setClues(cl)}
  G.seen=[...(G.seen||[]).filter(x=>x!==MADE),...(on?[MADE]:[])];link.host({seen:G.seen})}
 const shown=()=>({p:parts(),m:made()});
-/* что изменилось у игроков: звук, а найденная часть открывает свою страничку */
-function news(old){
+/* найденная часть открывает у игроков свою страничку. Остальные перемены оживляет и озвучивает motion.js */
+function news(){
  if(st.gm||!st.hero)return;
- const fl=G.h[st.hero].fl,was=old?old.h[st.hero].fl:fl;
- if(!fl&&was)sound.play('freeze');else if(fl&&!was)sound.play('magic');
  if(RL){st.relic??={p:[],m:false};const have=parts();st.relic.p=st.relic.p.filter(i=>have.includes(i));if(!made())st.relic.m=false;
-  if(have.length>st.relic.p.length||made()&&!st.relic.m){if(st.tab!=='relic')scrollTo({top:0});st.tab='relic';$('kp').hidden=true;return}}
- if(old&&(G.at!==old.at||G.cl.some(i=>!old.cl.includes(i))||G.h[st.hero].gift&&G.h[st.hero].gift!==old.h[st.hero].gift))sound.play('magic')}
+  if(have.length>st.relic.p.length||made()&&!st.relic.m){if(st.tab!=='relic')scrollTo({top:0});st.tab='relic';$('kp').hidden=true}}}
 const H_=()=>G.h[st.hero];
 const $=i=>document.getElementById(i);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
@@ -146,8 +144,9 @@ function showOut(anim){
  if(!p.last){$('die').textContent='?';$('out').innerHTML='<div class="m">Выбери, чем действуешь, и брось кубик</div>';return}
  const b=(p.bon.includes('h')?1:0)+(p.bon.includes('u')?1:0)+(p.bon.includes('d')?2:0),t=p.last+h.s[p.stat]+b;
  const [c,txt]=t>=6?['ok','Получилось!']:t>=4?['pa','Получилось, но с подвохом']:['fa','Не вышло… история поворачивает'];
- const d=$('die');d.textContent=p.last;if(anim){d.classList.remove('spin');void d.offsetWidth;d.classList.add('spin');burst()}
+ const d=$('die');d.textContent=p.last;
  $('out').innerHTML=`<div class="t ${c}">${t} — ${txt}</div><div class="m">${p.last} на кубике + ${h.s[p.stat]} (${STATS[p.stat]})${b?' + '+b+' бонус':''}</div>`;
+ if(anim)mo.rollDie(anim);
 }
 function renderClues(){
  const p=P();
@@ -182,7 +181,10 @@ function renderKp(){
 }
 
 function netLabel(){const t=online===true?['on','● '+W.link]:online===false?['off','Нет связи — только это устройство']:['','Подключение…'];for(const id of ['net','net2']){const el=$(id);el.className='net '+t[0];el.textContent=t[1];el.title=t[1]}}
-function render(){
+/* рисует и показывает, что изменилось */
+let mo=null;
+function render(){mo?mo.render():renderBase()}
+function renderBase(){
  /* команда перешла: карта у игрока показывает новое место, даже если он рассматривал другое */
  if(st.at!==G.at){st.at=G.at;for(const p of Object.values(st.p)){p.view=null;p.full=false}}
  netLabel();document.body.classList.toggle('frozen',!st.gm&&G.h[st.hero||st.cand].fl===0);
@@ -316,7 +318,7 @@ document.addEventListener('click',e=>{
  if(d.pick&&PL.hostHero&&st.lead===true){
   if(!HOST){wish(d.pick);askHost();return}
   setOut(d.pick);st.lead=false;st.gm=true;setHash();render();scrollTo({top:0});return}
- if(d.pick){st.hero=d.pick;st.tab='hero';if(RL)st.relic=shown();sound.play('magic');setHash();render();scrollTo({top:0});return}
+ if(d.pick){st.hero=d.pick;st.tab='hero';if(RL)st.relic=shown();setHash();render();scrollTo({top:0});return}
  if(t.id==='change'){st.cand=st.hero;st.hero=null;setHash();render();return}
  if(d.tab){st.tab=d.tab;render();scrollTo({top:0});return}
  if(t.id==='openKp'){code='';$('msg').textContent='';renderKp();$('kp').hidden=false;return}
@@ -329,16 +331,16 @@ document.addEventListener('click',e=>{
  if(d.st!==undefined){p.stat=+d.st;render();return}
  if(d.bon){p.bon=p.bon.includes(d.bon)?p.bon.filter(x=>x!==d.bon):[...p.bon,d.bon];render();return}
  if(t.id==='throw'){p.last=1+Math.floor(Math.random()*6);save();renderRoll();showOut(true);return}
- if(d.own){p.last=+d.own;save();renderRoll();showOut(true);return}
+ if(d.own){p.last=+d.own;save();renderRoll();showOut('own');return}
  if(d.reroll!==undefined){const sh=H_();if(sh.rr>0){setHero(st.hero,{rr:sh.rr-1});p.last=1+Math.floor(Math.random()*6);save();renderRoll();showOut(true)}return}
  if(d.part!==undefined){p.open=+d.part;st.tab='clues';render();scrollTo({top:0});return}
  if(d.open!==undefined){p.open=p.open===+d.open?null:+d.open;render();return}
  if(d.key!==undefined){
-  const k=d.key,m=$('msg');
+  const k=d.key,m=$('msg'),had=[...G.cl];
   if(k==='⌫')code=code.slice(0,-1);
   else if(k==='✓'){const v=code;code='';renderKp();m.className='msg';m.textContent='Проверяю…';
    link.code(v).then(r=>{
-    if(r.ok){p.open=r.i;m.className='msg ok';m.textContent='Улика '+(r.i+1)+' открыта!';burst();setTimeout(()=>{$('kp').hidden=true;if(!RL?.parts.some(x=>x.c===r.i))st.tab='clues';render()},900)}
+    if(r.ok){p.open=r.i;m.className='msg ok';m.textContent='Улика '+(r.i+1)+(had.includes(r.i)?' уже открыта':' открыта!');setTimeout(()=>{$('kp').hidden=true;if(!RL?.parts.some(x=>x.c===r.i))st.tab='clues';render()},450)}
     else{m.className='msg fa';m.textContent=r.error==='wait'?'Слишком много попыток. Подожди пять минут':r.error==='net'?'Нет связи. Попробуй ещё раз':'Неверный код, попробуй ещё';$('code').classList.remove('shake');void $('code').offsetWidth;$('code').classList.add('shake')}
     save()});return}
   else if(code.length<3)code+=k;
@@ -384,6 +386,9 @@ if(!reduce)requestAnimationFrame(frame);
 const WISH='quest-lead-'+gameId;
 function wish(id){try{id?sessionStorage.setItem(WISH,id):sessionStorage.removeItem(WISH)}catch(e){}}
 function granted(){if(!HOST||!PL.hostHero)return;let id=null;try{id=sessionStorage.getItem(WISH)}catch(e){}wish(null);if(ORDER.includes(id)){setOut(id);st.lead=false;render()}}
+
+mo=motion({$,ic,P,TABS,ORDER,reduce,renderBase,burst,fly:e=>extra.push(e),ownPage:i=>!!RL?.parts.some(x=>x.c===i),
+ get st(){return st},get G(){return G},get LOCS(){return LOCS},get CLUES(){return CLUES},get skTip(){return skTip}});
 
 function clean(){
  if(st.g&&(typeof st.g!=='object'||!Number.isInteger(st.g.sc)||st.g.sc<0||st.g.sc>=SC.length||typeof st.g.done!=='object'))st.g=null;

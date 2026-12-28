@@ -1,4 +1,5 @@
 /* Звуки игры. Файлов нет: всё звучит из Web Audio. Браузер разрешает звук только после первого касания страницы. */
+import * as fx from './sound-fx.js?v=20261228-1';
 const KEY = 'quest-sound';
 let on = true, ctx = null, room = null;
 try { on = localStorage.getItem(KEY) !== 'off' } catch {}
@@ -59,7 +60,7 @@ export function freeze(c, out, t) {
   [24, 23, 19, 15, 12, 11, 7, 3, 0].forEach((k, i) => tone(c, out, 783.99 * 2 ** (k / 12), t + .2 + i * .11, 1.3, .06, Math.sin(i * 2) * .5));
   tone(c, out, 98, t + 1.25, 1.4, .3); tone(c, out, 2349.3, t + 1.27, 1.6, .06); tone(c, out, 2489, t + 1.27, 1.4, .05);
 }
-const make = {magic, bell, freeze};
+const make = {magic, bell, freeze, ...fx};
 
 export const sound = {
   get on() { return on },

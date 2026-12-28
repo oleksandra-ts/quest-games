@@ -382,6 +382,7 @@ begin
   return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'live', g.id is not null,
       'title', coalesce(nullif(f.title, ''), g.player->>'title', id), 'answers', coalesce(f.answers, ''), 'welcome', g.player->>'welcome', 'art', coalesce(f.art, '{}'::jsonb), 'closed', coalesce(g.closed, false),
       'brief', f.brief, 'link', quest.unbox(f.link_box, p_key), 'sent', f.sent_at, 'plays', coalesce(g.plays, 0), 'played', g.played_at,
+      'step', (g.state->>'max')::int + 1, 'found', jsonb_array_length(g.state->'cl'), 'run', g.state->>'run',
       'photos', (select coalesce(jsonb_agg(p.name order by p.name), '[]'::jsonb) from quest.photos p where p.game = id),
       'pp', quest.unbox(g.player_box, p_key), 'hp', quest.unbox(g.host_box, p_key),
       'updated', greatest(f.updated_at, g.updated_at)) order by greatest(f.updated_at, g.updated_at) desc), '[]'::jsonb)
@@ -424,6 +425,20 @@ begin
   update quest.games set closed = coalesce(p_closed, true) where id = p_game;
   if coalesce(p_closed, true) then delete from quest.sessions where game = p_game; end if;
   return jsonb_build_object('ok', true);
+end $$;
+
+-- Начать игру заново: ход с начала, копии для проверки удаляются.
+-- Содержание, картинки, пароли и анкета остаются. По времени сброса (run) устройства понимают, что пора забыть свои отметки о прошлой игре
+create or replace function public.quest_author_reset(p_key text, p_game text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_run jsonb := to_jsonb(clock_timestamp());
+begin
+  perform quest.need_author(p_key);
+  update quest.games set state = quest.fresh_state(player) || jsonb_build_object('run', v_run), ver = ver + 1 where id = p_game and test_of is null;
+  if not found then raise exception 'need_pack' using errcode = 'P0001'; end if;
+  delete from quest.attempts where kind = 'code' and game = p_game;
+  delete from quest.games where test_of = p_game;
+  return jsonb_build_object('run', v_run);
 end $$;
 
 -- Личная ссылка на анкету: первая выдача, повторное открытие после ответа или закрытие

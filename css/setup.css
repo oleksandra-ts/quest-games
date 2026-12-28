@@ -127,6 +127,9 @@ nav button[aria-current]{background:#fff;color:var(--ink);font-weight:500;box-sh
 .phs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-top:14px}.phs:empty{display:none}
 .phs figure{position:relative;margin:0;aspect-ratio:1;border-radius:20px;overflow:hidden;background:var(--soft)}.phs a{display:block;height:100%}.phs img{width:100%;height:100%;object-fit:cover;display:block}
 .phs .x{position:absolute;top:4px;right:4px;width:44px;height:44px;border:0;border-radius:50%;background:#fffffff0;font-size:22px;line-height:1}
+.toast{position:fixed;z-index:9;top:calc(16px + env(safe-area-inset-top));left:50%;translate:-50% 0;width:max-content;max-width:min(560px,calc(100% - 28px));display:flex;align-items:center;gap:14px;padding:12px 12px 12px 20px;border-radius:28px;background:var(--ink);color:#fff;box-shadow:0 18px 50px -14px #1a1a2e80;font-size:15px;line-height:1.4;animation:toast .25s ease-out}
+.toast p{text-wrap:balance}.toast b{display:block;font-weight:500;font-size:16px;overflow-wrap:anywhere}.toast .btn{background:#ffffff1f;color:#fff;box-shadow:none}.toast .btn:hover{background:#ffffff33}.toast>svg{color:#a9e6b4}.toast :focus-visible{outline-color:#fff}
+@keyframes toast{from{opacity:0;transform:translateY(-10px)}}@media(prefers-reduced-motion:reduce){.toast{animation:none}}
 .save{position:sticky;bottom:calc(14px + env(safe-area-inset-bottom));z-index:2;display:flex;align-items:center;justify-self:end;max-width:100%;gap:16px;padding:8px;border-radius:32px;background:#fff;box-shadow:0 10px 34px -10px #1a1a2e40}
 .save .msg{flex:1;padding-left:16px;line-height:1.3}.save .btn{min-width:150px}.save .left{display:none;padding-left:16px;font-size:15px;line-height:1.3}.save.dirty .msg:empty+.left{display:block}
 

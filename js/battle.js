@@ -15,7 +15,7 @@ export function battle({fight, foe, img, team, me, stats, icons, words}) {
    <details data-bsk${me.open ? ' open' : ''}><summary>Сила и умения</summary>
     <div class="fsk${me.used ? ' off' : ''}">${me.ab.icon}<p><b>${me.ab.name}</b> ${me.ab.text}</p><button data-used aria-pressed="${me.used}">${me.used ? '✓ Использована' : 'Использовать'}</button></div>
     ${me.skills.map(s => `<div class="fsk">${s.icon}<p>${s.text}</p></div>`).join('')}</details></section>`;
-  return `<div class="fcard${won ? ' won' : ''}${img ? '' : ' nopic'}">${img ? `<img src="${img}" alt="${foe.nm}">` : `<div class="femb" aria-hidden="true">${icons.foe}</div>`}<div class="fname"><small>${won ? 'Битва окончена' : 'Битва · круг ' + fight.r}</small><h2 id="bTtl" tabindex="-1">${foe.nm}</h2></div></div>
+  return `<div class="fcard${won ? ' won' : ''}${need || foe.needOut ? '' : ' calm'}${img ? '' : ' nopic'}">${img ? `<img src="${img}" alt="${foe.nm}">` : `<div class="femb" aria-hidden="true">${icons.foe}</div>`}<div class="fname"><small>${won ? 'Битва окончена' : (need ? 'Битва' : 'Встреча') + ' · круг ' + fight.r}</small><h2 id="bTtl" tabindex="-1">${foe.nm}</h2></div></div>
   <button class="fmin" data-bmin>${won ? 'Дальше' : 'Свернуть'}</button>
   <div class="fpan"><section class="fscore${won ? ' won' : ''}">${need ? `${pips(fight, need, icons.star)}<p role="status">${won ? 'Победа!' : `Успехи: <b>${fight.h} из ${need}</b>`}</p>` : ''}
    <div class="fteam" aria-label="${words.toks}">${team.map(h => `<div class="${h.fl ? '' : 'ice'}${h.me ? ' me' : ''}" style="--hc:${h.acc}"><span class="ava"><img src="${h.art}" alt=""></span><div><b>${h.name}</b><span class="n">${icons.flake}${h.fl}</span></div></div>`).join('')}</div></section>${roll}</div>`;

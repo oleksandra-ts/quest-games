@@ -1,8 +1,8 @@
 /* Общий движок игр. Имён, сюжета, улик и картинок здесь нет: они приходят из базы после пароля. */
-import {sound} from './sound.js?v=20261228-4';
-import {motion} from './motion.js?v=20261228-4';
+import {sound} from './sound.js?v=20261228-5';
+import {motion} from './motion.js?v=20261228-5';
 import {rename,fill} from './hero-names.js?v=20261228-1';
-import {battle,strip} from './battle.js?v=20261228-4';
+import {battle,strip} from './battle.js?v=20261228-5';
 const WORDS={gm:'Ведущий',panel:'Пульт ведущего',link:'Связь с ведущим',advice:'Советы ведущему',tok:'Снежинка',toks:'Снежинки',frozen:'Герой заморожен',thaw:'Попроси друга разморозить тебя'};
 export function startGame({pack,files,gameId,api,askHost,onLogout}){
 const S=(p,f='none',w=2)=>`<svg viewBox="0 0 24 24" fill="${f}" stroke="${f==='none'?'currentColor':'none'}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;

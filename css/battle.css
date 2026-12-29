@@ -57,6 +57,8 @@ body.fighting{overflow:hidden}body.fighting #fx{z-index:23;pointer-events:none;o
 .bpan .sb{min-height:48px;padding:6px 8px 7px 6px;border:1.5px solid #ffffff2e;border-radius:14px;background:#040a1880;text-align:left}
 .bpan .sb[aria-pressed=true],.fbo [aria-pressed=true]{border-color:color-mix(in srgb,var(--acc) 55%,#fff);background:color-mix(in srgb,var(--acc) 32%,#081027);box-shadow:inset 0 0 14px color-mix(in srgb,var(--acc) 55%,transparent),0 0 14px -2px var(--acc)}
 .fbo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.fbh{font-size:12.5px;line-height:1.2;color:#d7e2fb;margin:2px 0 -3px}
+.fbo em{display:block;margin-top:2px;font:600 11.5px/1.1 Nunito,sans-serif;color:#b9c8ec}
 .fbo button{min-height:44px;padding:4px 6px;border:1.5px solid #ffffff2e;border-radius:14px;background:#040a1880;font:800 13px/1.15 Nunito,sans-serif;text-wrap:balance}
 .fro{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:72px}
 .fro .die{width:60px;height:60px;font-size:34px;border-radius:17px;margin:0}
@@ -99,7 +101,7 @@ body.fighting{overflow:hidden}body.fighting #fx{z-index:23;pointer-events:none;o
  .bwrap{display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);gap:0 14px;align-items:center;height:auto;min-height:100%;padding:0 14px 0 0}
  .fteam{flex-direction:row}.fteam b{display:none}.btop{grid-area:1/2;align-self:start}.bart{grid-area:1/1/3/2;width:100%;height:100dvh;margin:0;align-self:start;position:sticky;top:0}.bpan{grid-area:2/2;grid-template-columns:minmax(0,1fr);padding:10px 12px!important;gap:6px!important;margin:4px 0}
  .fcard{border-radius:0}.fcard::after{border-width:44px;border-image-width:44px}.fname{padding-bottom:26px}.fname h2{font-size:25px}.fpips i{width:30px;height:30px}
- .bpic{display:none}.bnm .ava{display:block;width:36px;height:36px}.bnm h3{font-size:20px}.bme,.bdo{gap:6px}#battle .ovl.R .flk,#battle .ski .skt{width:34px;height:34px}#battle .ski{min-height:34px;display:flex;align-items:center;justify-content:center;gap:5px}#battle .ski small{font-size:10.5px;white-space:normal;text-align:left}.bpan .pw small{-webkit-line-clamp:1!important}.fbo button{min-height:40px}.fro{min-height:52px}.fro .die{width:48px;height:48px}.fgo .btn{min-height:44px}
+ .fbo em{display:none} .bpic{display:none}.bnm .ava{display:block;width:36px;height:36px}.bnm h3{font-size:20px}.bme,.bdo{gap:6px}#battle .ovl.R .flk,#battle .ski .skt{width:34px;height:34px}#battle .ski{min-height:34px;display:flex;align-items:center;justify-content:center;gap:5px}#battle .ski small{font-size:10.5px;white-space:normal;text-align:left}.bpan .pw small{-webkit-line-clamp:1!important}.fbo button{min-height:40px}.fro{min-height:52px}.fro .die{width:48px;height:48px}.fgo .btn{min-height:44px}
  .won.bwrap{display:block;padding:0}.won .bart{width:100%}.won .btop{position:absolute;right:14px;left:14px}
 }
 @keyframes fin{from{opacity:0;transform:scale(1.06)}}

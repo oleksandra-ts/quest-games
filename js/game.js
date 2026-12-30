@@ -262,6 +262,8 @@ const gst=()=>{st.g??={sc:0,done:{},foe:FOES[0].k};const g=st.g;if(!g.f||typeof 
 /* счёт боя: h — успехи, r — номер круга */
 const fst=k=>{const f=gst().f,x=f[k]&&typeof f[k]==='object'?f[k]:{};return f[k]={h:num(x.h,0,0,9),r:num(x.r,1,1,99)}};
 const froz=id=>H[id].frozen||W.frozen;
+/* табло отваги у броска нужно, только если в его итогах про неё сказано */
+const risky=r=>!!r&&[r.ok,r.pa,r.fa].join().toLowerCase().includes(W.tok.toLowerCase().slice(0,-2));
 function flakeBar(note,all){return `<div class="act"><div class="ah">${W.toks} отваги</div>${note?`<div class="an">${note}</div>`:''}<div class="fbg">${team().map(id=>{const h=H[id],n=G.h[id].fl;return `<div class="fbt${n?'':' ice'}" style="--hc:${h.acc}"><div class="tp"><span class="ava"><img src="${art(id)}" alt=""></span><span class="n">${ic('flake')}${n}</span></div><span class="nmx">${h.name}</span>${n?'':`<span class="st">${froz(id)}</span>`}<div class="bb"><button class="btn ghost pm" data-gpm="${id}:-1" aria-label="${h.name}: минус ${W.tok.toLowerCase()}"${n?'':' disabled'}>−</button><button class="btn ghost pm" data-gpm="${id}:1" aria-label="${h.name}: плюс ${W.tok.toLowerCase()}"${n<5?'':' disabled'}>+</button></div></div>`}).join('')}</div>${all?'<div class="grow"><button class="btn" data-gall>+1 '+W.tok.toLowerCase()+' всем</button></div>':''}</div>`}
 function powBar(ids){return `<div class="act"><div class="ah">Особые силы · отметьте, если использована</div><div class="acts" style="margin:0">${ids.map(id=>{const u=G.h[id].used;return `<button class="chip${u?' on':''}" data-gused="${id}" aria-pressed="${u}">${u?'✓ ':''}${H[id].name}: ${H[id].ab[0]}</button>`}).join('')}</div></div>`}
 function fightBox(k){const f=FOES.find(x=>x.k===k),x=fst(k);const on=G.fight?.k===k,win=f.need&&x.h>=f.need;return `<div class="fgt"><div class="rw fshow"><button class="btn${on&&!win?' ghost':''}" data-gshow="${k}" aria-pressed="${on}">${on?win?'Закончить битву':'Убрать битву у игроков':'Показать битву игрокам'}</button><p>${on?'✓ Игроки видят противника и счёт.':'У игроков откроется экран битвы.'}${HAS.has(k)?'':' Картинки нет, вместо неё будет значок.'}</p></div><div class="rw"><b>Круг ${x.r}</b><button class="btn ghost pm" data-ground="${k}:-1" aria-label="Предыдущий круг"${x.r>1?'':' disabled'}>−</button><button class="btn ghost" data-ground="${k}:1">Следующий</button></div>${f.need?`<div class="rw"><b>Успехи</b><div class="pips" role="img" aria-label="${x.h} из ${f.need}">${Array.from({length:f.need},(_,i)=>`<span class="pip${i<x.h?' on':''}"></span>`).join('')}</div></div><div class="rw"><button class="btn ghost pm" data-ghit="${k}:-1" aria-label="Убрать успех"${x.h?'':' disabled'}>−</button>${x.h>=f.need?'<span class="here2">★ Победа!</span>':`<button class="btn" data-ghit="${k}:1">+ успех</button>`}</div>`:''}</div>`}
@@ -293,10 +295,10 @@ function beat(b,i,sid,cur){
  if(b.k==='ask')h+=`<ul class="ask">${b.o.map(o=>`<li>${o}</li>`).join('')}</ul>`;
  if(b.k==='fight')h+=fightRules(b);else if(b.r)h+=rollBox(b.r);
  if(b.k==='fight')h+=`<div class="act"><div class="ah">Счёт боя: ${FOES.find(f=>f.k===b.foe).nm}</div>${fightBox(b.foe)}</div>`;
- if(b.fl||b.k==='fight'||(b.r&&sid!=='prep'))h+=flakeBar(b.fl,b.all);
+ if(b.fl||b.k==='fight'||risky(b.r))h+=flakeBar(b.fl,b.all);
  if(b.k==='fight')h+=powBar(team());else if(b.pw)h+=powBar(b.pw);
  const pl=SC.find(s=>s.id===sid).locs?.[0];
- if(b.k==='places')h+=b.o.map((p,j)=>`<div class="place"${spots(pl)[j]?` data-spot="${pl}:${j}"`:''}><h4>${p.p}${hq(id+'/'+j)}</h4>${p.x}${p.r?rollBox(p.r):''}${p.r||p.fl?flakeBar(p.fl):''}${p.c?`<div class="acts">${clueBtn(p.c)}</div>`:''}${p.gift?giftBar():''}${spots(pl)[j]?`<div class="acts">${seenBtn(pl,j)}</div>`:''}</div>`).join('');
+ if(b.k==='places')h+=b.o.map((p,j)=>`<div class="place"${spots(pl)[j]?` data-spot="${pl}:${j}"`:''}><h4>${p.p}${hq(id+'/'+j)}</h4>${p.x}${p.r?rollBox(p.r):''}${p.fl||risky(p.r)?flakeBar(p.fl):''}${p.c?`<div class="acts">${clueBtn(p.c)}</div>`:''}${p.gift?giftBar():''}${spots(pl)[j]?`<div class="acts">${seenBtn(pl,j)}</div>`:''}</div>`).join('');
  let acts='';
  if(b.made&&RL)acts+=`<button class="btn${made()?' ghost got':''}" data-gmade aria-pressed="${made()}">${made()?'✓ '+RL.host[1]:RL.host[0]}</button>`;
  if(b.c)acts+=clueBtn(b.c);

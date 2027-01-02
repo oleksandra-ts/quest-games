@@ -1,6 +1,7 @@
 /* Вход по паролю и запуск игры. Какая игра — в адресе: ?g=имя-ссылки */
 import {connect} from './api.js';
-import {startGame} from './game.js?v=20261230-1';
+import {tr, setLang} from './lang.js?v=20270102-1';
+import {startGame} from './game.js?v=20270102-1';
 
 const $ = id => document.getElementById(id);
 const gameId = (new URLSearchParams(location.search).get('g') || '').toLowerCase();
@@ -11,9 +12,12 @@ const read = () => { try { return localStorage.getItem(KEY) } catch { return nul
 const write = v => { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY) } catch {} };
 const MSG = {bad: 'Пароль не подошёл, попробуй ещё', closed: 'Эта игра сейчас закрыта. Спроси того, кто прислал ссылку', wait: 'Слишком много попыток. Подожди 10 минут', net: 'Нет связи. Проверь интернет и попробуй ещё раз'};
 const HELLO = {title: 'Приключение ждёт', text: 'Устраивайтесь поудобнее. Сейчас вы войдёте в сказку, где всё решают герои.'};
+/* язык игры известен после первого ответа базы; помним его, чтобы и загрузка была на нём */
+const LKEY = 'quest-lang-' + gameId;
+function speak(lang) { setLang(lang); try { localStorage.setItem(LKEY, lang || 'ru') } catch {} }
 let db, forHost = false;
 
-function note(title, text) { $('lTtl').textContent = title; $('lTxt').textContent = text; $('login').hidden = false }
+function note(title, text) { $('lTtl').textContent = tr(title); $('lTxt').textContent = tr(text); $('login').hidden = false }
 function closed(title, text) { note(title, text); for (const id of ['lPw', 'lGo', 'lMsg']) $(id).hidden = true }
 function ask(host) {
   forHost = host;
@@ -21,7 +25,7 @@ function ask(host) {
   if (!host) { $('hello').classList.add('bg'); $('hello').hidden = false }
   $('login').classList.toggle('over', host); $('lBack').hidden = false; $('lMsg').textContent = ''; $('lPw').value = ''; $('lPw').focus();
 }
-const say = (text, bad) => { $('lMsg').textContent = text; $('lMsg').className = 'msg' + (bad ? ' fa' : '') };
+const say = (text, bad) => { $('lMsg').textContent = tr(text); $('lMsg').className = 'msg' + (bad ? ' fa' : '') };
 
 $('lBack').addEventListener('click', () => { $('login').hidden = true; $('hello').classList.remove('bg') });
 $('wGo').addEventListener('click', () => ask(false));
@@ -29,7 +33,8 @@ $('wGo').addEventListener('click', () => ask(false));
 async function hello() {
   let h = null;
   try { h = await db.rpc('quest_hello', {p_game: gameId}, 5000) } catch {}
-  $('wTtl').textContent = h?.title || HELLO.title; $('wTxt').textContent = h?.text || HELLO.text;
+  if (h?.lang) speak(h.lang);
+  $('wTtl').textContent = h?.title || tr(HELLO.title); $('wTxt').textContent = h?.text || tr(HELLO.text);
   $('login').hidden = true; $('hello').classList.remove('bg'); $('hello').hidden = false;
 }
 $('lForm').addEventListener('submit', async e => {
@@ -57,6 +62,7 @@ async function play(token) {
   const api = db.forToken(token);
   say('Загружаю игру…');
   const pack = await api.load();
+  speak(pack.player.lang);
   const names = [...new Set([pack.player.map, ...pack.player.heroes.map(h => h.art)])];
   const files = Object.fromEntries(await Promise.all(names.map(async n => [n, await api.file(n)])));
   $('login').hidden = $('hello').hidden = true;
@@ -64,6 +70,7 @@ async function play(token) {
 }
 
 (async () => {
+  { let l = null; try { l = localStorage.getItem(LKEY) } catch {} if (l) setLang(l) }
   try { db = connect(window.QUEST) } catch (e) {
     closed('Игра ещё не подключена', e.message === 'secret_key' ? 'В config.js вставлен секретный ключ. Замени его в Supabase на новый и вставь Publishable key.' : 'Осталось вписать адрес и публичный ключ Supabase в config.js.'); return;
   }

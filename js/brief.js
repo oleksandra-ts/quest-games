@@ -132,10 +132,10 @@ export function missing(b) {
 const AGE = ['Сказка', 'Лёгкая', 'Средняя', 'Сложная'], byAge = a => a <= 6 ? 0 : a <= 9 ? 1 : a <= 13 ? 2 : 3;
 const level = p => p.lvl === 'Средняя' ? 'Средняя (выбрана средняя)' : !(+p.age > 0) ? '' : p.lvl === 'Легче' ? (byAge(+p.age) ? AGE[byAge(+p.age) - 1] : 'Сказка с помощником') + ' (выбрано легче)' : AGE[byAge(+p.age)] + ' (по возрасту)';
 /* Русский текст в том же виде, в каком его отдаёт прежний опросник: его понимает мастерская */
-export function toText(b) {
+export function toText(b, game) {
   const rows = (o, qs) => qs.map(q => { let v = Array.isArray(o[q.k]) ? o[q.k].join(', ') : String(o[q.k] ?? '').trim(); if (q.t === 'd') v = v.split('-').reverse().join('.'); return [q.l[0], [v, (q.own && o[q.k + '_own'] || '').trim()].filter(Boolean).join('; ')] });
   const ps = b.players.filter(p => named(p) || p.age), gm = b.players.find(p => p.id === b.gm), name = p => named(p) || 'Участник';
-  const secs = [['Событие', [['Как вас зовут?', b.client.name || ''], ['Как с вами связаться?', contacts(b.client).map(c => c[1] + ' ' + c[2]).join(', ')], ...rows(b.event, EVENT)]],
+  const secs = [['Событие', [['Язык игры', game || ''], ['Как вас зовут?', b.client.name || ''], ['Как с вами связаться?', contacts(b.client).map(c => c[1] + ' ' + c[2]).join(', ')], ...rows(b.event, EVENT)]],
     ['Мир', [['Мир', b.world.pick.map(k => WORLDS.find(w => w[0] === k)[1]).join(' + ')], ['Основной мир', b.world.pick.length > 1 ? WORLDS.find(w => w[0] === b.world.pick[0])[1] : ''], ...rows(b.world, WORLD)]],
     ...ps.map(p => [name(p), rows(p, PERSON)]),
     ...ps.filter(p => Object.keys(p.hero).length).map(p => ['Герой: ' + (p.hero.name || name(p)), [['Играет', name(p)], ...rows(p.hero, HERO.slice(1)), ['Сложность', level(p)]]]),
@@ -163,7 +163,7 @@ export function fromText(src) {
   let game = false;
   secs.forEach((sec, i) => {
     if (sec.t === 'СОБЫТИЕ') {
-      b.client.name = val(sec, 'Как вас зовут?'); let c = val(sec, 'Как с вами связаться?'); read(sec, EVENT, b.event);
+      val(sec, 'Язык игры'); b.client.name = val(sec, 'Как вас зовут?'); let c = val(sec, 'Как с вами связаться?'); read(sec, EVENT, b.event);
       const grab = (k, re) => { const m = c.match(re); if (m) { b.client[k] = (m[1] ?? m[0]).trim(); c = c.replace(m[0], ' ') } };
       grab('email', /(?:почта\s+)?([\w.+-]+@[\w-]+\.[\w.-]*\w)/i); grab('viber', /(?:viber|вайбер)[\s:]*(\+?\d[\d\s()-]{6,}\d)/i); grab('telegram', /(?:telegram|телеграм+)[\s:]*(@?\w{4,}|\+?\d[\d\s()-]{6,}\d)/i); grab('telegram', b.client.telegram ? /$^/ : /@\w{4,}/); grab('phone', /(?:телефон\s+)?(\+?\d[\d\s()-]{6,}\d)/i);
       if (/[\p{L}\d]/u.test(c)) rest.push('Как с вами связаться? ' + c.replace(/\s+/g, ' ').replace(/^[\s,]+|[\s,]+$/g, ''));

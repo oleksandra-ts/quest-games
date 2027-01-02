@@ -57,6 +57,12 @@ create table if not exists quest.photos (
   data bytea not null,
   primary key (game, name)
 );
+-- имя черновика можно поменять, фото переезжают вместе с ним
+do $$ begin
+  if (select confupdtype from pg_constraint where conrelid = 'quest.photos'::regclass and contype = 'f') <> 'c' then
+    alter table quest.photos drop constraint photos_game_fkey, add constraint photos_game_fkey foreign key (game) references quest.forms(id) on delete cascade on update cascade;
+  end if;
+end $$;
 create table if not exists quest.sessions (
   token_hash bytea primary key,
   game text not null references quest.games(id) on delete cascade,
@@ -235,7 +241,7 @@ end $$;
 -- Приветствие первого экрана. Единственное, что видно до пароля тому, у кого есть ссылка.
 create or replace function public.quest_hello(p_game text) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('title', player->'title', 'text', player->'welcome')
+  select jsonb_build_object('title', player->'title', 'text', player->'welcome', 'lang', player->'lang')
     from quest.games where id = left(lower(coalesce(p_game, '')), 40) and not closed
 $$;
 
@@ -579,6 +585,19 @@ end $$;
 
 -- ---------- анкета клиента ----------
 -- По личной ссылке можно только отправить ответы и фото, прочитать ничего нельзя. После отправки ссылка закрывается.
+
+-- Имя для ссылки можно менять, пока файл игры не загружен. Ссылка на анкету от него не зависит и продолжает работать
+create or replace function public.quest_author_rename(p_key text, p_game text, p_new text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform quest.need_author(p_key);
+  if coalesce(p_new, '') !~ '^[a-z0-9][a-z0-9-]{1,39}$' then raise exception 'bad_game_id' using errcode = 'P0001'; end if;
+  if exists (select 1 from quest.games where id = p_game) then raise exception 'live_game' using errcode = 'P0001'; end if;
+  if exists (select 1 from quest.forms where id = p_new) or exists (select 1 from quest.games where id = p_new) then raise exception 'id_taken' using errcode = 'P0001'; end if;
+  update quest.forms set id = p_new where id = p_game;
+  if not found then raise exception 'bad_game_id' using errcode = 'P0001'; end if;
+  return jsonb_build_object('ok', true);
+end $$;
 
 create or replace function quest.brief_form(p_link text) returns quest.forms
 language plpgsql set search_path = '' as $$

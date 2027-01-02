@@ -1,5 +1,6 @@
 /* Движение и звук в игре. render() запоминает, как всё было, рисует заново и оживляет только то, что изменилось.
    Содержания игры здесь нет. Всё, что нужно от игры, приходит в g: g.st, g.G, g.LOCS, g.CLUES, g.skTip всегда свежие. */
+import {tr} from './lang.js?v=20270102-1';
 import {sound} from './sound.js?v=20261228-7';
 export function motion(g){
 const {$,ic,P,TABS,ORDER,reduce,renderBase,burst,fly,ownPage}=g;
@@ -91,7 +92,7 @@ function travel(a,b){
 function reveal(i){
  if(revRun){if(!revQ.includes(i)&&revRun.i!==i)revQ.push(i);return}
  const c=g.CLUES[i],m=$('rev'),no=String(i+1).padStart(2,'0'),back=document.activeElement;
- m.innerHTML=`<div class="rv"><div class="rvf rvb glass" aria-hidden="true"><div class="big">${ic('flake')}<span>Улика ${no}</span></div><i class="ice"></i></div><div class="rvf rvt glass"><small>Новая улика · ${no}</small><h3 id="revT">${c.t}</h3><p>${c.x}</p><button class="btn" id="revOk">${ownPage(i)?'Показать часть':'Понятно'}</button></div></div>`;
+ m.innerHTML=`<div class="rv"><div class="rvf rvb glass" aria-hidden="true"><div class="big">${ic('flake')}<span>${tr('Улика')} ${no}</span></div><i class="ice"></i></div><div class="rvf rvt glass"><small>${tr('Новая улика ·')} ${no}</small><h3 id="revT">${c.t}</h3><p>${c.x}</p><button class="btn" id="revOk">${ownPage(i)?tr('Показать часть'):tr('Понятно')}</button></div></div>`;
  m.hidden=false;const ck=jag('50%','44%','%'),rv=m.firstElementChild,run=revRun={i,back,an:[],done:false};
  const ding=run.ding=()=>{if(!run.rang){run.rang=true;snd('magic')}};
  rv.style.transform='rotateY(180deg)';$('revOk').focus({preventScroll:true});

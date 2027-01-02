@@ -133,6 +133,14 @@ await test('закрытая игра никого не пускает, неве
   await ok('quest_author_close', {p_key, p_game: 'two', p_closed: true}); await no('quest_load', {p_token: H2}, /no_session/);
   assert.equal((await login('two', 'жираф-в-лифте-44')).error, 'closed'); assert.equal((await login('two', 'не-тот-пароль')).error, 'bad'); assert.equal(await ok('quest_hello', {p_game: 'two'}), null);
   await ok('quest_author_close', {p_key, p_game: 'two', p_closed: false}); assert.equal((await login('two', 'жираф-в-лифте-44')).role, 'host') });
+await test('анкета без названия: имя для ссылки меняется вместе с фото, ссылка клиента работает', async () => {
+  await ok('quest_author_form', {p_key, p_game: 'new-abcdefgh-1234', p_title: '', p_answers: ''}); const {link} = await ok('quest_author_link', {p_key, p_game: 'new-abcdefgh-1234', p_on: true});
+  await ok('quest_author_photo_set', {p_key, p_game: 'new-abcdefgh-1234', p_name: 'a.jpg', p_data: '/9j/AAAA'});
+  const re = (p_game, p_new, k = p_key) => ({p_key: k, p_game, p_new});
+  await no('quest_author_rename', re('new-abcdefgh-1234', 'fair', H1), /bad_author_key/); await no('quest_author_rename', re('new-abcdefgh-1234', 'one'), /id_taken/); await no('quest_author_rename', re('one', 'fair'), /live_game/); await no('quest_author_rename', re('new-abcdefgh-1234', 'Ярмарка'), /bad_game_id/); await no('quest_author_rename', re('nope', 'fair'), /bad_game_id/);
+  await ok('quest_author_rename', re('new-abcdefgh-1234', 'fair')); await ok('quest_brief_open', {p_link: link});
+  await ok('quest_brief_send', {p_link: link, p_brief: {client: {name: 'Анна'}}});
+  const all = await ok('quest_author_list', {p_key}), g = all.find(g => g.id === 'fair'); assert.deepEqual([g.photos, g.brief.client.name, !!g.sent], [['a.jpg'], 'Анна', true]); assert.ok(!all.some(g => g.id === 'new-abcdefgh-1234')); await ok('quest_author_delete', {p_key, p_game: 'fair'}) });
 await test('сброс начинает игру заново и не трогает остальное', async () => {
   await no('quest_author_reset', {p_key: H1, p_game: 'one'}, /bad_author_key/); await no('quest_author_reset', {p_key, p_game: 'nope'}, /need_pack/);
   const row = async () => (await pool.query("select player, host, player_hash, host_hash, player_box, plays from quest.games where id = 'one'")).rows[0], kept = await row();

@@ -1,6 +1,6 @@
 /* Промпты для картинок: кого рисовать, берём из анкеты и файла игры, шаблоны приходят из базы под ключом автора */
 import {COLORS} from './brief.js?v=20270102-1';
-import {parts, rename, fill as named, tagged} from './hero-names.js?v=20261228-1';
+import {parts, rename, fill as named, tagged} from './hero-names.js?v=20270102-1';
 
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const clean = s => String(s ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
@@ -45,9 +45,9 @@ export function gameNames(A, heroes) {
 /* тексты игры без меток: имена подставлены, все герои на месте */
 function plain(pack, names) {
   if (!pack) return pack;
-  const {player, host} = pack, heroes = (player?.heroes || []).map(h => rename(h, names[h.id])), H = Object.fromEntries(heroes.map(h => [h.id, h]));
+  const {player, host} = pack, heroes = (player?.heroes || []).map(h => rename(h, names[h.id], player.lang)), H = Object.fromEntries(heroes.map(h => [h.id, h]));
   const text = JSON.stringify({locs: host?.locs, scenes: host?.scenes, foes: host?.foes}).replace(/\[\[[\w*]+:([\s\S]*?)\|[\s\S]*?\]\]/g, '$1');
-  return {player: {title: player?.title, map: player?.map, heroes}, host: JSON.parse(named(text, H))};
+  return {player: {title: player?.title, map: player?.map, heroes}, host: JSON.parse(named(text, H, player?.lang))};
 }
 
 /* A — ответы анкеты (forArt из brief.js), own — правки автора: {worlds: [id], extra, desc: {ключ: текст}, en: {по-русски: перевод}, photo: {ключ: да/нет}, add: [{key, title}], hide: [ключ]} */

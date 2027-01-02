@@ -1,6 +1,6 @@
 /* Страница автора: список игр, анкеты, файлы и пароли. Ключ автора проверяет база */
 import {connect} from './api.js?v=20261227-1';
-import {build, readReply, isRussian, gameNames} from './prompts.js?v=20261228-1';
+import {build, readReply, isRussian, gameNames} from './prompts.js?v=20270102-1';
 import {heroName, gameTitle} from './names.js?v=20261228-1';
 import {COLORS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20270102-1';
 const $ = id => document.getElementById(id);

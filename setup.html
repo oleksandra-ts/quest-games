@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@300..700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/setup.css?v=20261228-1">
+<link rel="stylesheet" href="css/setup.css?v=20270102-1">
 </head>
 <body>
 <svg hidden>
@@ -57,7 +57,7 @@
 
   <div id="list" hidden>
     <header class="bar"><span class="brand"><span class="mark"><svg><use href="#i-die"/></svg></span>Мои игры</span>
-      <button class="btn dark" id="new" type="button"><svg><use href="#i-plus"/></svg>Новая анкета</button>
+      <button class="btn dark" id="new" type="button"><svg><use href="#i-plus"/></svg>Новая игра</button>
       <button class="btn round" id="out" type="button" aria-label="Выйти" title="Выйти"><svg><use href="#i-out"/></svg></button>
     </header>
     <div class="stats" id="stats" role="group" aria-label="Какие игры показать"></div>
@@ -88,6 +88,7 @@
       <section class="card" id="s-name" data-tab="main"><h2>Название и описание</h2>
         <label for="ttl">Как называется игра</label><input id="ttl" autocomplete="off" maxlength="200" required>
         <label for="gid">Имя для ссылки: латиница, цифры, дефис</label><input id="gid" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" required><p id="gidP">Заполнится из названия. Поменять можно, пока не загружен файл игры.</p>
+        <div class="q"><div class="lab" id="gLangL">Язык игры</div><div class="picks" id="gLang" role="group" aria-labelledby="gLangL"></div><p class="hint" id="gLangP"></p></div>
         <label for="cAbout">Короткое описание для карточки</label><textarea id="cAbout" rows="2" maxlength="300"></textarea>
         <div class="two"><div><label for="cStyle">Стиль игры</label><input id="cStyle" autocomplete="off" maxlength="80"></div><div><label for="cCount">Сколько игроков вместе с ведущим</label><input id="cCount" type="number" inputmode="numeric" min="1" max="99"></div></div>
         <p>Пустые поля заполнятся из анкеты сами.</p>
@@ -96,7 +97,7 @@
         <p>Имя и контакты придут вместе с ответами на анкету. Можно вписать и самому.</p>
         <div class="two" id="cli"></div><div class="ways" id="ways"></div><datalist id="cliAll"></datalist>
       </section>
-      <section class="card" id="s-form" data-tab="form"><div class="top"><h2>Анкета</h2><div class="picks langs" id="langs" role="group" aria-label="Язык анкеты"></div></div>
+      <section class="card" id="s-form" data-tab="form"><div class="top"><h2>Анкета</h2><div class="forl" id="langBox"><span id="langL">Язык для клиента</span><div class="picks langs" id="langs" role="group" aria-labelledby="langL"></div></div></div>
         <div class="gate" id="lnk"><div><b id="lnkT"></b><p id="lnkP"></p></div><div class="acts"><button class="btn sm dark" type="button" id="lnkGo"><svg><use href="#i-copy"/></svg><span></span></button><button class="btn sm" type="button" id="lnkOff">Закрыть ссылку</button></div></div>
         <div class="msg" id="mLnk" role="status"></div>
         <div class="picks steps" id="steps" role="group" aria-label="Разделы анкеты"></div>

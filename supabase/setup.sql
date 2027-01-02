@@ -241,7 +241,7 @@ end $$;
 -- Приветствие первого экрана. Единственное, что видно до пароля тому, у кого есть ссылка.
 create or replace function public.quest_hello(p_game text) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('title', player->'title', 'text', player->'welcome')
+  select jsonb_build_object('title', player->'title', 'text', player->'welcome', 'lang', player->'lang')
     from quest.games where id = left(lower(coalesce(p_game, '')), 40) and not closed
 $$;
 

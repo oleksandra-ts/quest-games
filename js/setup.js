@@ -2,7 +2,7 @@
 import {connect} from './api.js?v=20261227-1';
 import {build, readReply, isRussian, gameNames} from './prompts.js?v=20261228-1';
 import {heroName, gameTitle} from './names.js?v=20261228-1';
-import {COLORS, LANGS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20261227-1';
+import {COLORS, UI, fresh as blank, tidy, fromText, toText, forArt, isEmpty, contacts, gist, drawStep, drawClient, shrink} from './brief.js?v=20270102-1';
 const $ = id => document.getElementById(id);
 const ERR = {brief_changed: 'Клиент только что прислал ответы. Вернись к списку и открой игру ещё раз, чтобы их не затереть', bad_author_key: 'Ключ автора не подошёл', bad_game_id: 'Имя для ссылки: от 2 знаков, только латинские буквы, цифры и дефис', need_passwords: 'Для новой игры нужны оба пароля', need_pack: 'Игры с таким именем ещё нет: выбери файл игры', short_password: 'Пароль слишком короткий, нужно хотя бы 8 знаков', same_password: 'Пароли игроков и ведущего должны быть разными', bad_pack: 'Это не похоже на файл игры', too_long: 'Слишком длинное название или анкета', latin_password: 'Пароли только на английском: латинские буквы, цифры и дефис', id_taken: 'Игра с таким именем для ссылки уже есть', live_game: 'Игра уже загружена, имя для ссылки не поменять', net: 'Нет связи с Supabase. Проверь интернет и адрес в config.js'};
 const text = e => ERR[e.code] || (/schema cache|quest_/.test(e.message) ? games.length ? 'База старой версии: выполни в Supabase новый текст установки' : 'База ещё не настроена: сначала запусти установку в Supabase' : 'Не получилось: ' + e.message);
@@ -71,7 +71,7 @@ function stage() {
 /* анкета без названия: имя для ссылки временное, в нём спрятано время создания */
 const AUTO = /^new-([a-z0-9]{8})-[a-z0-9]{4}$/, isAuto = id => AUTO.test(id || '');
 const newId = () => `new-${Date.now().toString(36)}-${(36 ** 3 + rnd(35 * 36 ** 3)).toString(36)}`;
-const nameOf = g => g.title || (g.b.client.name?.trim() ? 'Анкета: ' + g.b.client.name.trim() : isAuto(g.id) ? 'Анкета от ' + when(parseInt(AUTO.exec(g.id)[1], 36)) : g.id);
+const nameOf = g => g.title || (g.b.client.name?.trim() ? 'Новая игра: ' + g.b.client.name.trim() : isAuto(g.id) ? 'Новая игра от ' + when(parseInt(AUTO.exec(g.id)[1], 36)) : g.id);
 const clientName = g => g.b.client.name || contacts(g.b.client)[0]?.[2] || '', client = (tag, g) => el(tag, 'who' + (clientName(g) ? '' : ' none'), clientName(g) || (g.link && !g.sent ? 'Клиент впишет себя сам' : 'Клиент не указан'));
 const enter = g => { const b = button('sm', 'next', 'Открыть', () => edit(g)); b.setAttribute('aria-label', 'Открыть: ' + g.name); return b };
 /* вписанное вручную важнее анкеты */
@@ -109,7 +109,7 @@ function wipe(g) {
     try { await restart(g, `«${g.name}»`); $('play').querySelector('.row:last-child .btn')?.focus({preventScroll: true}) } catch (e) { say('mPlay', text(e), false) } finally { b.disabled = false }
   }); return b;
 }
-$('give').addEventListener('click', () => copy($('give'), `${cur.title}\n${link(cur.id)}\nПароль: ${cur.pp}`));
+$('give').addEventListener('click', () => copy($('give'), `${cur.title}\n${link(cur.id)}\n${gameLang() === 'en' ? 'Password' : 'Пароль'}: ${cur.pp}`));
 /* первое нажатие раскрывает вопрос, второе удаляет */
 const calm = () => { delete $('del').dataset.sure; $('del').className = 'btn sm'; $('del').querySelector('span').textContent = 'Удалить игру' };
 $('del').addEventListener('click', async () => {
@@ -166,8 +166,8 @@ function draw() {
   $('games').replaceChildren(...found.length ? view === 'table' ? [table(found)] : found.map(card) : [none()]);
 }
 function none() {
-  const box = el('div', 'empty', ''); box.append(el('p', '', games.length ? 'По этому отбору игр нет' : 'Игр пока нет. Создай анкету и отправь ссылку клиенту, а игра появится из его ответов.'));
-  box.append(games.length ? button('', 'back', 'Показать все игры', () => { only = 'all'; $('q').value = $('byCl').value = ''; draw(); $('q').focus() }) : button('', 'plus', 'Новая анкета', create)); return box;
+  const box = el('div', 'empty', ''); box.append(el('p', '', games.length ? 'По этому отбору игр нет' : 'Игр пока нет. Создай новую игру и отправь клиенту ссылку на анкету: игра соберётся из его ответов.'));
+  box.append(games.length ? button('', 'back', 'Показать все игры', () => { only = 'all'; $('q').value = $('byCl').value = ''; draw(); $('q').focus() }) : button('', 'plus', 'Новая игра', create)); return box;
 }
 async function list() {
   games = await author('list'); say('mList', '');
@@ -246,19 +246,32 @@ function form() {
   /* выбрали знакомого клиента: контакты подставятся сами */
   drawClient($('cli'), brief, {lang: 'ru', list: 'cliAll', changed: () => { touched(); ways() }, named: name => { const p = all.find(p => p.client.name === name); if (p && !contacts(brief.client).length) { brief.client = {...p.client}; form(); touched() } }});
   ways();
-  $('langs').replaceChildren(...LANGS.map(([id, name]) => { const b = el('button', 'pick', {ru: 'Рус', en: 'Eng', uk: 'Укр'}[id], () => { brief.lang = id; touched(); form(); $('langs').querySelector('[aria-pressed=true]').focus() }); b.title = name; b.setAttribute('aria-label', name); b.setAttribute('aria-pressed', brief.lang === id); return b }));
-  const i = LANGS.findIndex(l => l[0] === brief.lang);
-  $('steps').replaceChildren(...UI.steps.map((s, n) => { const b = el('button', 'pick', s[i], () => { hold(); pos.step = n; pos.all = false; form(); $('steps').children[n].focus({preventScroll: true}) }); b.setAttribute('aria-pressed', pos.step === n); return b }));
-  drawStep($('brief'), brief, pos, {lang: brief.lang, changed: answered, noClient: true, read: () => icon('pen'), idea: (e, p, back) => suggest(e, () => heroName(brief, p), back, i)});
+  tongues();
+  $('steps').replaceChildren(...UI.steps.map((s, n) => { const b = el('button', 'pick', s[0], () => { hold(); pos.step = n; pos.all = false; form(); $('steps').children[n].focus({preventScroll: true}) }); b.setAttribute('aria-pressed', pos.step === n); return b }));
+  drawStep($('brief'), brief, pos, {lang: 'ru', changed: answered, noClient: true, read: () => icon('pen'), idea: (e, p, back) => suggest(e, () => heroName({...brief, lang: gameLang()}, p), back)});
   hints();
   $('restBox').hidden = !brief.rest; $('rest').value = brief.rest; $('rest').readOnly = true; $('phP').hidden = !brief.del; $('blank').href = 'brief.html?l=' + brief.lang; linkBox();
 }
 $('restGo').addEventListener('click', () => { $('rest').readOnly = false; $('rest').focus() });
 $('rest').addEventListener('input', () => { brief.rest = $('rest').value });
+/* админка всегда на русском; язык анкеты для клиента и язык игры выбирает автор. Игра по умолчанию на языке анкеты */
+const TONGUE = {ru: ['Русский', 'русском'], en: ['Английский', 'английском'], uk: ['Украинский', 'украинском']};
+const gameLang = () => own.lang || brief.lang;
+function tongues() {
+  const pick = (id, now, label, on) => $(id).replaceChildren(...Object.keys(TONGUE).map(l => { const b = el('button', 'pick', label(l), async () => { await on(l); tongues(); linkBox(); $(id).querySelector('[aria-pressed=true]').focus({preventScroll: true}) }); b.setAttribute('aria-label', TONGUE[l][0]); b.setAttribute('aria-pressed', now === l); return b }));
+  pick('langs', brief.lang, l => ({ru: 'Рус', en: 'Eng', uk: 'Укр'}[l]), askIn);
+  pick('gLang', gameLang(), l => TONGUE[l][0], l => { if (l === brief.lang) delete own.lang; else own.lang = l; touched() });
+  $('gLangP').textContent = (own.lang ? `Анкета на ${TONGUE[brief.lang][1]}, а игра будет на ${TONGUE[own.lang][1]}.` : 'Как в анкете.') + (cur.live ? ' Загруженная игра сама не переведётся, для другого языка нужен новый файл.' : '');
+}
+/* язык анкеты сохраняется сразу и не трогает несохранённые правки */
+async function askIn(l) {
+  const g = cur, was = brief.lang; brief.lang = l;
+  try { const p_brief = {...(g.brief || g.b), lang: l}; await author('form', {p_game: g.id, p_title: g.title, p_answers: g.answers || '', p_welcome: null, p_art: g.art, p_brief, p_sent: g.sent ?? null}); g.brief = p_brief; g.b.lang = l } catch (e) { if (g === cur) { brief.lang = was; say('mLnk', text(e), false) } }
+}
 const briefLink = () => new URL(`brief.html?l=${brief.lang}#${cur.link}`, location.href).href;
 function linkBox() {
-  const [t, p, go] = cur.sent ? ['Ответы пришли ' + day(cur.sent), 'Ссылка больше не работает. Если открыть её снова, новые ответы клиента заменят всё, что сейчас в анкете.', 'Открыть снова'] : cur.link ? ['Ждём ответы клиента', 'Клиент сам впишет имя, контакты, участников и историю, и ответы появятся здесь. Язык ссылки: ' + LANGS.find(l => l[0] === brief.lang)[1] + '.', 'Скопировать ссылку'] : ['Ссылка для клиента', 'Клиент заполнит анкету сам, на выбранном языке. Увидеть чужие ответы по ссылке нельзя.', 'Создать ссылку'];
-  $('lnkT').textContent = t; $('lnkP').textContent = p; $('lnkGo').hidden = !go; $('lnkGo').classList.toggle('dark', !cur?.sent); $('lnkGo').querySelector('span').textContent = go; delete $('lnkGo').was; $('lnkGo').querySelector('svg').style.display = cur?.link && !cur.sent ? '' : 'none'; $('lnkOff').hidden = !cur?.link || !!cur.sent;
+  const [t, p, go] = cur.sent ? ['Ответы пришли ' + day(cur.sent), 'Клиент отвечал на ' + TONGUE[brief.lang][1] + '. Ссылка больше не работает. Если открыть её снова, новые ответы клиента заменят всё, что сейчас в анкете.', 'Открыть снова'] : cur.link ? ['Ждём ответы клиента', 'Клиент сам впишет имя, контакты, участников и историю, и ответы появятся здесь. Анкета откроется на ' + TONGUE[brief.lang][1] + ', поменять язык клиент не сможет.', 'Скопировать ссылку'] : ['Ссылка для клиента', 'Клиент заполнит анкету сам, на ' + TONGUE[brief.lang][1] + '. Увидеть чужие ответы по ссылке нельзя.', 'Создать ссылку'];
+  $('lnkT').textContent = t; $('lnkP').textContent = p; $('lnkGo').hidden = !go; $('lnkGo').classList.toggle('dark', !cur?.sent); $('lnkGo').querySelector('span').textContent = go; delete $('lnkGo').was; $('lnkGo').querySelector('svg').style.display = cur?.link && !cur.sent ? '' : 'none'; $('lnkOff').hidden = !cur?.link || !!cur.sent; $('langBox').hidden = !!cur.sent;
 }
 async function setLink(p_on) {
   const g = cur; $('lnkGo').disabled = $('lnkOff').disabled = true; say('mLnk', '');
@@ -462,16 +475,16 @@ const slug = s => [...s.toLowerCase()].map(c => ABC[c] ?? c).join('').replace(/[
 /* имя для ссылки занято: добавляем номер */
 const free = s => { let t = s; for (let n = 2; t && games.some(g => g !== cur && g.id === t); n++) t = s.slice(0, 37) + '-' + n; return t };
 /* «Предложить» подставляет имя или название, «Вернуть» возвращает то, что было вписано руками */
-function suggest(e, make, back, l = 0) {
+function suggest(e, make, back) {
   let was = null; const put = v => { e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})) };
-  const undo = el('button', 'btn sm', ['Вернуть', 'Put back', 'Повернути'][l], () => { put(was); was = null; undo.hidden = true; e.focus() }), go = el('button', 'btn sm', '', () => { if (back && was === null && e.value.trim()) { was = e.value; undo.hidden = false } put(make()) });
-  undo.type = go.type = 'button'; undo.hidden = true; go.append(icon('star'), ['Предложить', 'Suggest', 'Запропонувати'][l]); e.addEventListener('input', x => { if (x.isTrusted) { was = null; undo.hidden = true } });
+  const undo = el('button', 'btn sm', 'Вернуть', () => { put(was); was = null; undo.hidden = true; e.focus() }), go = el('button', 'btn sm', '', () => { if (back && was === null && e.value.trim()) { was = e.value; undo.hidden = false } put(make()) });
+  undo.type = go.type = 'button'; undo.hidden = true; go.append(icon('star'), 'Предложить'); e.addEventListener('input', x => { if (x.isTrusted) { was = null; undo.hidden = true } });
   const box = el('div', 'idea'); e.replaceWith(box); box.append(e, go, undo); box.wipe = () => { was = null; undo.hidden = true }; return box;
 }
-const ttlIdea = suggest($('ttl'), () => gameTitle(brief, $('ttl').value), true);
+const ttlIdea = suggest($('ttl'), () => gameTitle({...brief, lang: gameLang()}, $('ttl').value), true);
 $('ttl').addEventListener('input', () => { if (isAuto(cur.id) && !$('gid').dataset.own) $('gid').value = free(slug($('ttl').value)) });
 $('gid').addEventListener('input', () => { $('gid').dataset.own = 1 });
-$('ansCopy').addEventListener('click', () => copy($('ansCopy'), toText(brief)));
+$('ansCopy').addEventListener('click', () => copy($('ansCopy'), toText(brief, TONGUE[gameLang()][0])));
 
 $('ph').addEventListener('change', async () => {
   const bad = []; say('mPh', 'Готовлю фото…');
@@ -487,6 +500,7 @@ $('file').addEventListener('change', async () => {
     if (p.format !== 'quest-pack-1' || !p.player?.heroes || !p.host?.scenes || !Array.isArray(p.files)) throw 0;
     pack = p; if (!cur?.live) $('wel').value = p.player.welcome || ''; if (!$('ttl').value) $('ttl').value = p.player.title || ''; if (isAuto(cur.id) && !$('gid').dataset.own && p.id) $('gid').value = free(p.id);
     say('mFile', `${p.player.title}: героев ${p.player.heroes.length}, картинок ${p.files.length}`, true);
+    const l = TONGUE[p.player.lang] ? p.player.lang : 'ru'; if (l !== gameLang()) say('mFile', `Этот файл на ${TONGUE[l][1]}, а язык игры выбран ${TONGUE[gameLang()][0].toLowerCase()}. Проверь, тот ли это файл.`, false);
     const no = src?.kit ? lacking() : []; if (no.length && !cur?.live) say('mFile', `Файл подходит, но не хватает картинок: ${no.join(', ')}. Загрузи их в разделе «Картинки».`, false);
   } catch { say('mFile', ERR.bad_pack, false) }
   parts(); arts();
@@ -518,7 +532,7 @@ $('form').addEventListener('submit', async e => {
     if (hn.names) { own.names = hn.names; if (pack) pack.player.names = hn.names }
     if (pack && !cur?.live) own.card = {...own.card, work: new Date().toISOString()};
     if (p_game !== cur.id) { await author('rename', {p_game: cur.id, p_new: p_game}); cur.id = p_game }
-    await author('form', {p_game, p_title, p_answers: toText(brief), p_welcome: cur?.live ? $('wel').value.trim() : null, p_art: own, p_brief: brief, p_sent: cur?.sent ?? null});
+    await author('form', {p_game, p_title, p_answers: toText(brief, TONGUE[gameLang()][0]), p_welcome: cur?.live ? $('wel').value.trim() : null, p_art: own, p_brief: brief, p_sent: cur?.sent ?? null});
     while (removed.length) { await author('photo_set', {p_game, p_name: removed[0], p_data: null}); removed.shift() }
     while (added.length) { say('mGo', `Сохраняю фото, осталось: ${added.length}`); await author('photo_set', {p_game, p_name: added[0].name, p_data: added[0].src.split(',')[1]}, 120000); added.shift() }
     if (pack || pp || hp) await author('save', {p_game, p_player_pw: pp, p_host_pw: hp, p_player: pack?.player ?? null, p_host: pack?.host ?? null}, 30000);

@@ -1,5 +1,5 @@
 /* Промпты для картинок: кого рисовать, берём из анкеты и файла игры, шаблоны приходят из базы под ключом автора */
-import {COLORS} from './brief.js?v=20261227-1';
+import {COLORS} from './brief.js?v=20270102-1';
 import {parts, rename, fill as named, tagged} from './hero-names.js?v=20261228-1';
 
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';

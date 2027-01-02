@@ -26,7 +26,7 @@ const login = (p_game, p_password) => ok('quest_login', {p_game, p_password});
 const P1 = (await login('one', 'ежик-под-сосной-11')).token, H1 = (await login('one', 'барсук на луне 22')).token, H2 = (await login('two', 'жираф-в-лифте-44')).token;
 
 await test('до пароля видны только название и приветствие', async () => {
-  assert.deepEqual(await ok('quest_hello', {p_game: 'one'}), {title: 'Игра ONE', text: null}); assert.equal(await ok('quest_hello', {p_game: 'нет'}), null) });
+  assert.deepEqual(await ok('quest_hello', {p_game: 'one'}), {title: 'Игра ONE', text: null, lang: null}); assert.equal(await ok('quest_hello', {p_game: 'нет'}), null) });
 await test('роль определяется паролем, регистр и «ё» не важны', async () => {
   assert.equal((await login('one', ' ЁЖИК Под сосной-11')).role, 'player'); assert.equal((await login('one', 'Барсук на луне 22')).role, 'host') });
 await test('пароль одной игры не подходит к другой', async () => {
@@ -91,7 +91,7 @@ await test('анкету и фото видит только автор, чер�
   for (const p_game of ['one', 'draft']) { await ok('quest_author_form', {p_key, p_game, p_title: 'Имя', p_answers: 'АНКЕТА'}); await ok('quest_author_photo_set', {p_key, p_game, p_name: 'фото', p_data: px}) }
   const l = await ok('quest_author_list', {p_key}); assert.deepEqual(l.map(g => [g.id, g.live, g.photos.length]).sort(), [['draft', false, 1], ['one', true, 1], ['two', true, 0]]);
   for (const p_token of [P1, H1]) { assert.ok(!JSON.stringify(await ok('quest_load', {p_token})).includes('АНКЕТА')); assert.equal(await ok('quest_file', {p_token, p_name: 'фото'}), null) }
-  await ok('quest_author_form', {p_key, p_game: 'one', p_title: 'Имя', p_answers: 'АНКЕТА', p_welcome: ' Привет '}); assert.deepEqual(await ok('quest_hello', {p_game: 'one'}), {title: 'Игра ONE', text: 'Привет'});
+  await ok('quest_author_form', {p_key, p_game: 'one', p_title: 'Имя', p_answers: 'АНКЕТА', p_welcome: ' Привет '}); assert.deepEqual(await ok('quest_hello', {p_game: 'one'}), {title: 'Игра ONE', text: 'Привет', lang: null});
   /* имена героев из анкеты попадают в игру, и только в свою */
   await ok('quest_author_form', {p_key, p_game: 'one', p_title: 'Имя', p_answers: 'АНКЕТА', p_art: {names: {a: ['Новое', 'Имя']}}});
   assert.deepEqual((await pool.query("select id from quest.games where player->'names' is not null")).rows, [{id: 'one'}]);

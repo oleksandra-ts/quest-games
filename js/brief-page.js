@@ -1,6 +1,6 @@
 /* Анкета для клиента: brief.html?l=язык#личная-ссылка. Без личной ссылки это пустой образец, ответы можно скопировать текстом */
 import {connect} from './api.js?v=20261227-1';
-import {LANGS, UI, tr, fresh, tidy, missing, toText, drawStep, shrink, h} from './brief.js?v=20261227-1';
+import {LANGS, UI, tr, fresh, tidy, missing, toText, drawStep, shrink, h} from './brief.js?v=20270102-1';
 const $ = id => document.getElementById(id), link = location.hash.slice(1), KEY = 'quest-brief-' + (link.slice(0, 10) || 'blank');
 const T = {
   back: ['Назад', 'Back', 'Назад'], next: ['Дальше', 'Next', 'Далі'], send: ['Отправить', 'Send', 'Надіслати'], done: ['Получить ответы', 'Get my answers', 'Отримати відповіді'],
@@ -17,7 +17,7 @@ const T = {
 };
 let b = fresh(), pos = {step: 0, cur: 0}, miss = false, pics = [], db = null, busy = false, over = '';
 try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { b = tidy(d.b); pos.step = Math.min(3, Math.max(0, d.step | 0)) } } catch {}
-const want = new URLSearchParams(location.search).get('l'); if (LANGS.some(l => l[0] === want)) b.lang = want;
+const want = new URLSearchParams(location.search).get('l'); /* язык выбирает автор, когда отправляет ссылку */ if (LANGS.some(l => l[0] === want)) b.lang = want;
 const i = () => LANGS.findIndex(l => l[0] === b.lang), t = k => T[k][i()];
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({b, step: pos.step})) } catch {} };
 const say = (s, cls = '') => { $('msg').textContent = s; $('msg').className = 'msg ' + cls };
@@ -39,7 +39,6 @@ const tick = (key, label) => h('label', {class: 'photo'}, h('input', {type: 'che
 function finish(title, text, ...more) { over = [title, text, ...more]; draw(true) }
 function draw(top) {
   const u = tr(b.lang); document.documentElement.lang = b.lang; document.title = $('name').textContent = u('title');
-  $('langs').replaceChildren(...LANGS.map(([id, name]) => h('button', {type: 'button', class: 'pick', 'aria-pressed': String(b.lang === id), 'aria-label': name, title: name, disabled: busy, onclick: () => { b.lang = id; keep(); say(''); draw(); $('langs').querySelector('[aria-pressed=true]').focus() }}, {ru: 'Рус', en: 'Eng', uk: 'Укр'}[id])));
   $('steps').hidden = $('next').parentNode.hidden = !!over;
   if (over) { $('ttl').textContent = t(over[0]); $('sub').textContent = t(over[1]); $('brief').replaceChildren(); $('end').replaceChildren(...over.slice(2).map(f => f())) }
   else {
